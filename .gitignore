@@ -1,0 +1,46 @@
+# Reference repos — study material, not part of the Yapping source tree.
+# openwispher has NO license (code must not be redistributed); muesli is upstream MIT.
+muesli-main/
+openwispher-main/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+.npm/
+
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+!apps/flutter_app/pubspec.lock
+
+# Expo / React Native
+.expo/
+*.orig.*
+web-build/
+
+# Env & keys — BYOK project, nothing secret should ever be committed
+.env
+.env.*
+*.pem
+*.keystore
+*.jks
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Build outputs
+*.apk
+*.aab
+*.ipa
+*.dmg
+*.msix
+coverage/

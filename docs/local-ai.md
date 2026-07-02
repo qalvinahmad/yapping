@@ -1,0 +1,67 @@
+# Local AI (on-device transcription)
+
+Muesli proves local-first dictation works — but its CoreML/Neural-Engine stack is
+Apple-only. Yapping's local story is portable, with a different "best path" per
+ecosystem. All local paths share the same `SttProvider` contract, so switching
+local ↔ cloud is a settings toggle, not a code path.
+
+## Per-ecosystem local paths
+
+### Web — transformers.js (shipped, built in)
+
+`apps/web` runs Whisper **in the browser** via
+[`@huggingface/transformers`](https://github.com/huggingface/transformers.js)
+(WebGPU when available, WASM fallback). Loaded lazily from CDN on first use;
+the model (`onnx-community/whisper-base`, ~80 MB quantized) is cached by the
+browser afterwards. No server, no key, audio never leaves the tab.
+
+Trade-offs: first-load download; WebGPU needed for good speed; quality below
+whisper-large. Fine for dictation-length clips.
+
+### Windows / macOS / Linux desktop — local OpenAI-compatible server (shipped)
+
+Run any local Whisper server and point the built-in **Local server** preset at it:
+
+```bash
+# whisper.cpp (all platforms, tiny binary)
+whisper-server -m models/ggml-base.bin --port 8080
+# → baseUrl http://127.0.0.1:8080/v1  (whisper.cpp exposes /inference and an OAI route)
+
+# or Speaches / faster-whisper-server (GPU, Docker)
+docker run -p 8000:8000 ghcr.io/speaches-ai/speaches:latest
+# → baseUrl http://127.0.0.1:8000/v1
+```
+
+The Flutter desktop app treats this exactly like Groq — same client, different baseUrl,
+no API key. This is deliberately the *simplest possible* portable local path.
+
+### Android / iOS (Flutter) — whisper.cpp via FFI (roadmap, adapter ready)
+
+Add [`whisper_ggml`](https://pub.dev/packages/whisper_ggml) (whisper.cpp bindings) and
+implement `SttProvider` around it (~40 lines: model download + `transcribe(file)`).
+The provider registry in `apps/flutter_app` has a `local` slot reserved for it.
+Not bundled by default to keep the base APK small; see `docs/roadmap.md`.
+
+### Android / iOS (React Native) — whisper.rn (roadmap, adapter ready)
+
+[`whisper.rn`](https://github.com/mybigday/whisper.rn) binds whisper.cpp for RN with
+Core ML support on iOS. Requires a dev build (not Expo Go). Same pattern: wrap it as
+an `SttProvider`, register it as `local`.
+
+### LLM cleanup, locally
+
+Any of the desktop paths can also run the *text* post-processing locally via
+**Ollama** (`http://localhost:11434/v1`) — the cleanup client is OpenAI-compatible,
+so no extra code. Muesli does the same thing with its Qwen3 GGUF post-processor;
+we get it for free via the endpoint abstraction.
+
+## Model size guidance (whisper.cpp GGUF)
+
+| Model | Size | Use |
+|---|---|---|
+| `ggml-tiny` | ~75 MB | mobile default, English-leaning |
+| `ggml-base` | ~142 MB | good mobile/web balance, multilingual incl. Indonesian |
+| `ggml-small` | ~466 MB | desktop default |
+| `ggml-large-v3-turbo` | ~1.6 GB | desktop, best quality/speed ratio |
+
+Indonesian dictation works best from `base` upward; `small`+ recommended.

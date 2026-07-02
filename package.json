@@ -1,0 +1,15 @@
+{
+  "name": "yapping-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Open-source cross-platform dictation — local AI or BYOK cloud, one spec, five ecosystems",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build -w @yapping/core && npm run build -w yapping-web",
+    "test": "npm test -w @yapping/core"
+  }
+}

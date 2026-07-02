@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Yapping",
+    "slug": "yapping",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "works.yapping.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Yapping records your voice to transcribe it into text."
+      }
+    },
+    "android": {
+      "package": "works.yapping.mobile",
+      "permissions": ["android.permission.RECORD_AUDIO"],
+      "adaptiveIcon": {
+        "backgroundColor": "#ECEDFB",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Yapping records your voice to transcribe it into text."
+        }
+      ]
+    ]
+  }
+}

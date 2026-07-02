@@ -1,0 +1,14 @@
+name: yapping_core
+description: Shared dictation core - STT providers, fallback orchestration, post-processing. Dart mirror of @yapping/core.
+version: 0.1.0
+repository: https://github.com/qalvinahmad/yapping
+
+environment:
+  sdk: ^3.4.0
+
+dependencies:
+  http: ^1.2.0
+
+dev_dependencies:
+  lints: ^4.0.0
+  test: ^1.25.0
