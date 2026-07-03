@@ -24,6 +24,10 @@ export interface Settings {
   elevenlabsApiKey: string;
   openrouterApiKey: string;
   llmCleanup: boolean;
+  /** Capture Engine: extract tasks/ideas/notes into the AI Inbox. */
+  captureEnabled: boolean;
+  /** Optional OpenAI-compatible chat endpoint for LLM steps (e.g. Ollama). Empty = OpenRouter. */
+  llmBaseUrl: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,6 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   elevenlabsApiKey: "",
   openrouterApiKey: "",
   llmCleanup: false,
+  captureEnabled: false,
+  llmBaseUrl: "",
 };
 
 export const PROVIDER_LABELS: Record<ProviderChoice, string> = {

@@ -22,6 +22,9 @@ struct ContentView: View {
                 if !model.result.isEmpty {
                     resultCard
                 }
+                if !model.inbox.isEmpty {
+                    inboxSection
+                }
                 if !model.history.isEmpty {
                     historySection
                 }
@@ -103,6 +106,88 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(cardBackground)
+    }
+
+    private func kindColor(_ kind: CapturedKind) -> Color {
+        switch kind {
+        case .task: return Color(red: 0.18, green: 0.49, blue: 0.26)
+        case .idea: return Color(red: 0.63, green: 0.42, blue: 0.12)
+        case .reminder: return Color(red: 0.69, green: 0.29, blue: 0.29)
+        case .journal: return Color(red: 0.42, green: 0.31, blue: 0.70)
+        case .note: return accent
+        case .question: return Color(red: 0.18, green: 0.45, blue: 0.57)
+        case .shopping: return Color(red: 0.66, green: 0.24, blue: 0.47)
+        case .event: return Color(red: 0.21, green: 0.40, blue: 0.66)
+        }
+    }
+
+    private var inboxSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("AI INBOX")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .kerning(1.2)
+                Spacer()
+                Button(role: .destructive, action: model.clearInbox) {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+            }
+            ForEach(model.inbox) { entry in
+                HStack(alignment: .top, spacing: 12) {
+                    Button {
+                        model.toggleInboxDone(entry.id)
+                    } label: {
+                        Image(systemName: entry.done ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(entry.done ? accent : .secondary)
+                    }
+                    .buttonStyle(.borderless)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.item.title)
+                            .fontWeight(.medium)
+                            .strikethrough(entry.done)
+                            .foregroundStyle(entry.done ? .secondary : .primary)
+                        if let details = entry.item.details {
+                            Text(details).font(.caption).foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 8) {
+                            Text(entry.item.kind.rawValue)
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(kindColor(entry.item.kind).opacity(0.14))
+                                .foregroundStyle(kindColor(entry.item.kind))
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                            Group {
+                                if let due = entry.item.due { Text("due: \(due)") }
+                                if let person = entry.item.person { Text(person) }
+                                if let project = entry.item.project { Text(project) }
+                                if let priority = entry.item.priority {
+                                    Text(priority.rawValue)
+                                }
+                                if let mood = entry.item.mood { Text("mood: \(mood)") }
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button {
+                        model.deleteInboxEntry(entry.id)
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(cardBackground)
+            }
+        }
+        .padding(.top, 20)
     }
 
     private var historySection: some View {

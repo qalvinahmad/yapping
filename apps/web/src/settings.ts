@@ -22,6 +22,10 @@ export interface Settings {
   openrouterApiKey: string;
   localServerUrl: string;
   llmCleanup: boolean;
+  /** Capture Engine: extract tasks/ideas/notes into the AI Inbox. */
+  captureEnabled: boolean;
+  /** Optional OpenAI-compatible chat endpoint for LLM steps (e.g. Ollama). Empty = OpenRouter. */
+  llmBaseUrl: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   openrouterApiKey: "",
   localServerUrl: "http://127.0.0.1:8080/v1",
   llmCleanup: false,
+  captureEnabled: false,
+  llmBaseUrl: "",
 };
 
 const STORAGE_KEY = "yapping.settings.v1";

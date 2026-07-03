@@ -20,14 +20,17 @@ final class AppModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var result = ""
     @Published var history: [HistoryEntry]
+    @Published var inbox: [InboxEntry]
 
     private let store = SettingsStore()
+    private let inboxStore = InboxStore()
     private let recorder = AudioRecorderService()
 
     init() {
         let store = SettingsStore()
         settings = store.readSettings()
         history = store.readHistory()
+        inbox = InboxStore().read()
     }
 
     var missingKey: Bool {
@@ -49,6 +52,42 @@ final class AppModel: ObservableObject {
     func clearHistory() {
         history = []
         store.clearHistory()
+    }
+
+    func toggleInboxDone(_ id: String) {
+        if let index = inbox.firstIndex(where: { $0.id == id }) {
+            inbox[index].done.toggle()
+            inboxStore.write(inbox)
+        }
+    }
+
+    func deleteInboxEntry(_ id: String) {
+        inbox.removeAll { $0.id == id }
+        inboxStore.write(inbox)
+    }
+
+    func clearInbox() {
+        inbox = []
+        inboxStore.clear()
+    }
+
+    /// LLM client for cleanup/capture. `llmBaseURL` points at any
+    /// OpenAI-compatible chat endpoint (e.g. local Ollama, keyless);
+    /// empty means OpenRouter with the user's key.
+    private func makeLlm() -> OpenRouterClient? {
+        if !settings.llmBaseURL.isEmpty {
+            return OpenRouterClient(
+                .init(
+                    apiKey: settings.openrouterApiKey.isEmpty ? nil : settings.openrouterApiKey,
+                    defaultLlmModel: "qwen3:8b",
+                    appTitle: "Yapping",
+                    baseURL: settings.llmBaseURL))
+        }
+        if !settings.openrouterApiKey.isEmpty {
+            return OpenRouterClient(
+                .init(apiKey: settings.openrouterApiKey, appTitle: "Yapping"))
+        }
+        return nil
     }
 
     private func buildProvider() -> any SttProvider {
@@ -118,13 +157,18 @@ final class AppModel: ObservableObject {
                     language: settings.language),
                 primary: buildProvider())
 
-            let llm: OpenRouterClient? =
-                settings.llmCleanup && !settings.openrouterApiKey.isEmpty
-                ? OpenRouterClient(
-                    .init(apiKey: settings.openrouterApiKey, appTitle: "Yapping"))
-                : nil
-            if llm != nil { status = "Polishing with LLM…" }
-            let text = try await postProcess(transcription.text, llm: llm)
+            let llm = makeLlm()
+            if settings.llmCleanup && llm != nil { status = "Polishing with LLM…" }
+            let text = try await postProcess(
+                transcription.text, llm: settings.llmCleanup ? llm : nil)
+
+            // Capture Engine: transcript → structured intents for the AI Inbox.
+            var captured: [CapturedItem] = []
+            if settings.captureEnabled, let llm {
+                status = "Extracting tasks & ideas…"
+                // Capture is best-effort; the dictation result must never be lost to it.
+                captured = (try? await extractIntents(text, llm: llm)) ?? []
+            }
 
             let entry = HistoryEntry(
                 id: UUID().uuidString,
@@ -135,9 +179,16 @@ final class AppModel: ObservableObject {
             history.insert(entry, at: 0)
             store.writeHistory(history)
 
+            if !captured.isEmpty {
+                inbox = InboxStore.withCaptured(inbox, captured)
+                inboxStore.write(inbox)
+            }
+
             copyToClipboard(text)
             result = text
-            status = "Copied to clipboard"
+            status = captured.isEmpty
+                ? "Copied to clipboard"
+                : "Copied — \(captured.count) item(s) captured to Inbox"
         } catch {
             errorMessage = error.localizedDescription
             status = ""

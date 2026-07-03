@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../capture.dart';
 import '../internal.dart';
 import '../postprocess.dart';
 import '../prompts.dart';
@@ -43,7 +44,7 @@ class OpenRouterConfig {
 /// OpenRouter has no /audio/transcriptions endpoint. STT goes through
 /// audio-capable chat models via `input_audio` content parts (wav/mp3 base64).
 /// The same client doubles as the LLM backend for cleanup and summaries.
-class OpenRouterClient implements SttProvider, CleanupLlm {
+class OpenRouterClient implements SttProvider, CleanupLlm, IntentLlm {
   final OpenRouterConfig config;
 
   const OpenRouterClient(this.config);
@@ -126,24 +127,39 @@ class OpenRouterClient implements SttProvider, CleanupLlm {
     );
   }
 
-  /// Grammar/punctuation polish. Uses spec/prompts/cleanup.md.
+  /// Generic system+user chat call (capture engine, custom prompts). Unlike
+  /// [transcribe], this works keyless so local Ollama endpoints just work.
   @override
-  Future<String> cleanup(String text, {String? model}) => _chat({
+  Future<String> complete(
+    String system,
+    String user, {
+    String? model,
+    double temperature = 0,
+  }) =>
+      _chat({
         'model': model ?? config.defaultLlmModel,
-        'temperature': 0.2,
+        'temperature': temperature,
         'messages': [
-          {'role': 'system', 'content': cleanupSystemPrompt},
-          {'role': 'user', 'content': text},
+          {'role': 'system', 'content': system},
+          {'role': 'user', 'content': user},
         ],
       });
 
+  /// Grammar/punctuation polish. Uses spec/prompts/cleanup.md.
+  @override
+  Future<String> cleanup(String text, {String? model}) =>
+      complete(cleanupSystemPrompt, text, model: model, temperature: 0.2);
+
+  /// Translate to a target language. Uses spec/prompts/translate.md.
+  Future<String> translate(String text, String targetLanguage, {String? model}) =>
+      complete(
+        translateSystemPrompt.replaceFirst('{{TARGET}}', targetLanguage),
+        text,
+        model: model,
+        temperature: 0.2,
+      );
+
   /// Structured notes from a long transcript. Uses spec/prompts/summary.md.
-  Future<String> summarize(String transcript, {String? model}) => _chat({
-        'model': model ?? config.defaultLlmModel,
-        'temperature': 0.3,
-        'messages': [
-          {'role': 'system', 'content': summarySystemPrompt},
-          {'role': 'user', 'content': transcript},
-        ],
-      });
+  Future<String> summarize(String transcript, {String? model}) =>
+      complete(summarySystemPrompt, transcript, model: model, temperature: 0.3);
 }

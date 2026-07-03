@@ -1,11 +1,13 @@
 import {
   DeepgramStt,
   ElevenLabsStt,
+  extractIntents,
   OPENAI_COMPATIBLE_PRESETS,
   OpenAICompatibleStt,
   OpenRouterClient,
   postProcess,
   transcribeWithFallback,
+  type CapturedItem,
   type SttProvider,
 } from "@yapping/core";
 
@@ -61,6 +63,32 @@ export function localUnavailableReason(settings: Settings): string | null {
 }
 
 /**
+ * LLM client for cleanup/capture. `llmBaseUrl` points at any OpenAI-compatible
+ * chat endpoint (e.g. Ollama on the LAN, keyless); empty means OpenRouter with
+ * the user's key.
+ */
+export function makeLlm(settings: Settings): OpenRouterClient | undefined {
+  if (settings.llmBaseUrl) {
+    return new OpenRouterClient({
+      apiKey: settings.openrouterApiKey || undefined,
+      baseUrl: settings.llmBaseUrl,
+      appTitle: "Yapping",
+      defaultLlmModel: "qwen3:8b",
+    });
+  }
+  if (settings.openrouterApiKey) {
+    return new OpenRouterClient({ apiKey: settings.openrouterApiKey, appTitle: "Yapping" });
+  }
+  return undefined;
+}
+
+export interface TranscribeOutcome {
+  text: string;
+  /** Structured intents from the Capture Engine (empty when capture is off). */
+  captured: CapturedItem[];
+}
+
+/**
  * Transcribe a recorded file by URI, then run the shared post-processing
  * pipeline. Cloud providers receive the m4a recording; the local provider
  * expects a WAV recording (App.tsx switches recording options for it).
@@ -73,7 +101,7 @@ export async function transcribeUri(
   uri: string,
   settings: Settings,
   onStatus?: (status: string) => void,
-): Promise<string> {
+): Promise<TranscribeOutcome> {
   let text: string;
   if (settings.provider === "local") {
     text = await transcribeLocally(uri, settings.language, onStatus);
@@ -95,10 +123,20 @@ export async function transcribeUri(
     text = result.text;
   }
 
-  const llm =
-    settings.llmCleanup && settings.openrouterApiKey
-      ? new OpenRouterClient({ apiKey: settings.openrouterApiKey, appTitle: "Yapping" })
-      : undefined;
-  if (llm) onStatus?.("Polishing with LLM…");
-  return postProcess(text, { llm });
+  const llm = makeLlm(settings);
+  if (settings.llmCleanup && llm) onStatus?.("Polishing with LLM…");
+  text = await postProcess(text, { llm: settings.llmCleanup ? llm : undefined });
+
+  // Capture Engine: transcript → structured intents for the AI Inbox.
+  let captured: CapturedItem[] = [];
+  if (settings.captureEnabled && llm) {
+    onStatus?.("Extracting tasks & ideas…");
+    try {
+      captured = await extractIntents(text, llm);
+    } catch {
+      // Capture is best-effort; the dictation result must never be lost to it.
+    }
+  }
+
+  return { text, captured };
 }

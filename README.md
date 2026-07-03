@@ -12,9 +12,14 @@
 
 ---
 
-Yapping is a WisprFlow/SuperWhisper-style dictation tool, rebuilt as an open,
-portable monorepo: record speech → transcribe (on-device AI or a cloud provider)
-→ clean it up → copy/paste it wherever you're typing.
+Yapping is a WisprFlow/SuperWhisper-style dictation tool that goes one step
+further — **Voice → Understanding → Memory**: record speech → transcribe
+(on-device AI or a cloud provider) → clean it up → copy/paste it anywhere,
+and optionally let the **Capture Engine** turn what you said into structured
+tasks, ideas, reminders, and journal entries in an **AI Inbox**
+("besok beli makanan kucing, terus kepikiran bikin startup pet tracker" →
+a `task` due *besok* + an `idea` — automatically, in every app, with
+OpenRouter or a fully local Ollama LLM).
 
 It was designed by studying two excellent macOS-native apps —
 [Muesli](https://github.com/Muesli-HQ/muesli) (MIT, local-first) and
@@ -39,10 +44,13 @@ table shows each app's *primary* assignment. Full per-platform instructions:
 
 **Cloud providers (BYOK):** Groq (Whisper), Deepgram, ElevenLabs, OpenRouter
 (audio-capable chat models), any OpenAI-compatible endpoint.
-**Post-processing:** filler-word removal, personal dictionary, optional LLM
-cleanup via OpenRouter or local Ollama. **Key storage:** Keychain (Apple),
-Keystore/SecureStore (Android), DPAPI (Windows), flutter_secure_storage / expo-secure-store.
-**Desktop extras (Flutter):** global hotkey (Alt+Space) + auto-paste into the focused app.
+**Capture Engine:** transcript → typed intents (task/idea/reminder/journal/
+note/question/shopping/event) → AI Inbox, powered by OpenRouter **or local
+Ollama** (`spec/capture-contract.md`). **Post-processing:** filler-word
+removal, personal dictionary, optional LLM cleanup + translation.
+**Key storage:** Keychain (Apple), Keystore/SecureStore (Android), DPAPI
+(Windows). **Desktop extras (Flutter):** global hotkey (Alt+Space) +
+auto-paste into the focused app.
 
 ## Repository layout
 

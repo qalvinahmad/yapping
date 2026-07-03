@@ -1,10 +1,12 @@
 import {
   DeepgramStt,
   ElevenLabsStt,
+  extractIntents,
   OPENAI_COMPATIBLE_PRESETS,
   OpenAICompatibleStt,
   OpenRouterClient,
   postProcess,
+  type CapturedItem,
   type SttProvider,
 } from "@yapping/core";
 
@@ -45,6 +47,28 @@ function cloudProvider(settings: Settings): SttProvider {
 export interface TranscribeOutcome {
   text: string;
   providerLabel: string;
+  /** Structured intents from the Capture Engine (empty when capture is off). */
+  captured: CapturedItem[];
+}
+
+/**
+ * LLM client for cleanup/capture. `llmBaseUrl` points at any OpenAI-compatible
+ * chat endpoint (e.g. local Ollama http://localhost:11434/v1, keyless);
+ * empty means OpenRouter with the user's key.
+ */
+export function makeLlm(settings: Settings): OpenRouterClient | undefined {
+  if (settings.llmBaseUrl) {
+    return new OpenRouterClient({
+      apiKey: settings.openrouterApiKey || undefined,
+      baseUrl: settings.llmBaseUrl,
+      appTitle: "Yapping",
+      defaultLlmModel: "qwen3:8b",
+    });
+  }
+  if (settings.openrouterApiKey) {
+    return new OpenRouterClient({ apiKey: settings.openrouterApiKey, appTitle: "Yapping" });
+  }
+  return undefined;
 }
 
 export async function transcribeBlob(
@@ -66,13 +90,21 @@ export async function transcribeBlob(
     text = result.text;
   }
 
-  // Offline steps always run; LLM polish only when enabled and a key exists.
-  const llm =
-    settings.llmCleanup && settings.openrouterApiKey
-      ? new OpenRouterClient({ apiKey: settings.openrouterApiKey, appTitle: "Yapping" })
-      : undefined;
-  if (llm) onProgress?.("Polishing with LLM…");
-  text = await postProcess(text, { llm });
+  // Offline steps always run; LLM polish only when enabled and configured.
+  const llm = makeLlm(settings);
+  if (settings.llmCleanup && llm) onProgress?.("Polishing with LLM…");
+  text = await postProcess(text, { llm: settings.llmCleanup ? llm : undefined });
 
-  return { text, providerLabel: settings.provider };
+  // Capture Engine: transcript → structured intents for the AI Inbox.
+  let captured: CapturedItem[] = [];
+  if (settings.captureEnabled && llm) {
+    onProgress?.("Extracting tasks & ideas…");
+    try {
+      captured = await extractIntents(text, llm);
+    } catch {
+      // Capture is best-effort; the dictation result must never be lost to it.
+    }
+  }
+
+  return { text, providerLabel: settings.provider, captured };
 }

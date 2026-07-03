@@ -273,3 +273,66 @@ body {
   padding: 2px 8px;
   font-weight: 550;
 }
+
+.inbox-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inbox-item.done .inbox-title {
+  text-decoration: line-through;
+  color: var(--ink-soft);
+}
+
+.inbox-main {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.inbox-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.inbox-details {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.check-button {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  margin-top: 1px;
+  border-radius: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--ink-soft) 45%, transparent);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kind-task { background: #e3f2e6; color: #2e7d43; }
+.kind-idea { background: #fdf1dc; color: #a06b1f; }
+.kind-reminder { background: #fde3e3; color: #b04a4a; }
+.kind-journal { background: #e8e3f5; color: #6a4fb3; }
+.kind-question { background: #dff0f7; color: #2e7391; }
+.kind-shopping { background: #fce8f3; color: #a83e77; }
+.kind-event { background: #e0ecfb; color: #3565a8; }
+
+@media (prefers-color-scheme: dark) {
+  .kind-task { background: #24382a; color: #7fcf94; }
+  .kind-idea { background: #3d3222; color: #dfb56b; }
+  .kind-reminder { background: #402828; color: #e08b8b; }
+  .kind-journal { background: #2f2942; color: #b3a0e8; }
+  .kind-question { background: #21343d; color: #7fc0dc; }
+  .kind-shopping { background: #3b2533; color: #dc8dbd; }
+  .kind-event { background: #24303f; color: #86b1e8; }
+}

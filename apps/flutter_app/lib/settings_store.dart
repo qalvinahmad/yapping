@@ -49,6 +49,13 @@ class AppSettings {
   /// Desktop only: simulate Cmd+V / Ctrl+V into the focused app after copying.
   bool autoPaste;
 
+  /// Capture Engine: extract tasks/ideas/notes into the AI Inbox.
+  bool captureEnabled;
+
+  /// Optional OpenAI-compatible chat endpoint for LLM steps (e.g. Ollama).
+  /// Empty = OpenRouter.
+  String llmBaseUrl;
+
   /// Serialized hotkey_manager HotKey (json), null = default Alt+Space.
   Map<String, dynamic>? hotkeyJson;
 
@@ -63,6 +70,8 @@ class AppSettings {
     this.localServerUrl = 'http://127.0.0.1:8080/v1',
     this.llmCleanup = false,
     this.localModel = LocalModelChoice.base,
+    this.captureEnabled = false,
+    this.llmBaseUrl = '',
     this.hotkeyEnabled = true,
     this.autoPaste = false,
     this.hotkeyJson,
@@ -117,6 +126,8 @@ class SettingsStore {
         (m) => m.name == json['localModel'],
         orElse: () => LocalModelChoice.base,
       ),
+      captureEnabled: json['captureEnabled'] as bool? ?? false,
+      llmBaseUrl: json['llmBaseUrl'] as String? ?? '',
       hotkeyEnabled: json['hotkeyEnabled'] as bool? ?? true,
       autoPaste: json['autoPaste'] as bool? ?? false,
       hotkeyJson: json['hotkey'] as Map<String, dynamic>?,
@@ -160,6 +171,8 @@ class SettingsStore {
         'localServerUrl': settings.localServerUrl,
         'llmCleanup': settings.llmCleanup,
         'localModel': settings.localModel.name,
+        'captureEnabled': settings.captureEnabled,
+        'llmBaseUrl': settings.llmBaseUrl,
         'hotkeyEnabled': settings.hotkeyEnabled,
         'autoPaste': settings.autoPaste,
         if (settings.hotkeyJson != null) 'hotkey': settings.hotkeyJson,

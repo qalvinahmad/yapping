@@ -4,6 +4,7 @@
 library;
 
 export 'src/types.dart';
+export 'src/capture.dart';
 export 'src/fallback.dart';
 export 'src/postprocess.dart';
 export 'src/prompts.dart';

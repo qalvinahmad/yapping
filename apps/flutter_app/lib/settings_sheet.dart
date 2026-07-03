@@ -19,6 +19,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late ProviderChoice _provider;
   late String _language;
   late bool _llmCleanup;
+  late bool _captureEnabled;
   late LocalModelChoice _localModel;
   late bool _hotkeyEnabled;
   late bool _autoPaste;
@@ -30,6 +31,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late final TextEditingController _elevenlabsKey;
   late final TextEditingController _openrouterKey;
   late final TextEditingController _localServerUrl;
+  late final TextEditingController _llmBaseUrl;
 
   static const _languages = {
     'auto': 'Auto-detect',
@@ -50,6 +52,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _provider = s.provider;
     _language = s.language;
     _llmCleanup = s.llmCleanup;
+    _captureEnabled = s.captureEnabled;
     _localModel = s.localModel;
     _hotkeyEnabled = s.hotkeyEnabled;
     _autoPaste = s.autoPaste;
@@ -60,6 +63,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _elevenlabsKey = TextEditingController(text: s.elevenlabsApiKey);
     _openrouterKey = TextEditingController(text: s.openrouterApiKey);
     _localServerUrl = TextEditingController(text: s.localServerUrl);
+    _llmBaseUrl = TextEditingController(text: s.llmBaseUrl);
     _checkPasteAccess();
   }
 
@@ -76,6 +80,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _elevenlabsKey.dispose();
     _openrouterKey.dispose();
     _localServerUrl.dispose();
+    _llmBaseUrl.dispose();
     super.dispose();
   }
 
@@ -90,6 +95,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
       openrouterApiKey: _openrouterKey.text.trim(),
       localServerUrl: _localServerUrl.text.trim(),
       llmCleanup: _llmCleanup,
+      captureEnabled: _captureEnabled,
+      llmBaseUrl: _llmBaseUrl.text.trim(),
       localModel: _localModel,
       hotkeyEnabled: _hotkeyEnabled,
       autoPaste: _autoPaste,
@@ -194,15 +201,32 @@ class _SettingsSheetState extends State<SettingsSheet> {
             if (_provider == ProviderChoice.localServer)
               _keyField(_localServerUrl, 'Server URL',
                   hint: 'http://127.0.0.1:8080/v1', obscure: false),
-            if (_provider == ProviderChoice.openrouter || _llmCleanup)
+            if (_provider == ProviderChoice.openrouter ||
+                _llmCleanup ||
+                _captureEnabled)
               _keyField(_openrouterKey, 'OpenRouter API key', hint: 'sk-or-…'),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('LLM cleanup after transcription'),
-              subtitle: const Text('Uses your OpenRouter key'),
+              subtitle: const Text('Uses OpenRouter or the LLM endpoint below'),
               value: _llmCleanup,
               onChanged: (value) => setState(() => _llmCleanup = value),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('AI Capture'),
+              subtitle:
+                  const Text('Extract tasks, ideas & notes into the AI Inbox'),
+              value: _captureEnabled,
+              onChanged: (value) => setState(() => _captureEnabled = value),
+            ),
+            if (_llmCleanup || _captureEnabled)
+              _keyField(
+                _llmBaseUrl,
+                'LLM endpoint (optional, e.g. Ollama)',
+                hint: 'http://localhost:11434/v1 — empty = OpenRouter',
+                obscure: false,
+              ),
             if (HotkeyService.isSupported) ...[
               _sectionLabel(theme, 'DESKTOP'),
               SwitchListTile(

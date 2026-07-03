@@ -47,4 +47,18 @@ export {
   type PostProcessOptions,
 } from "./postprocess.js";
 
-export { CLEANUP_SYSTEM_PROMPT, SUMMARY_SYSTEM_PROMPT } from "./prompts.js";
+export {
+  CAPTURED_KINDS,
+  extractIntents,
+  parseCaptureJson,
+  type CapturedItem,
+  type CapturedKind,
+  type IntentLlm,
+} from "./capture.js";
+
+export {
+  CAPTURE_SYSTEM_PROMPT,
+  CLEANUP_SYSTEM_PROMPT,
+  SUMMARY_SYSTEM_PROMPT,
+  TRANSLATE_SYSTEM_PROMPT,
+} from "./prompts.js";

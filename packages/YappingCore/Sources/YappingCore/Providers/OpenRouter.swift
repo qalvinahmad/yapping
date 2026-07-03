@@ -37,7 +37,7 @@ private let transcribeInstruction =
 /// OpenRouter has no /audio/transcriptions endpoint. STT goes through
 /// audio-capable chat models via `input_audio` content parts (wav/mp3 base64).
 /// The same client doubles as the LLM backend for cleanup and summaries.
-public struct OpenRouterClient: SttProvider, CleanupLlm {
+public struct OpenRouterClient: SttProvider, CleanupLlm, IntentLlm {
     public let id = "openrouter"
     public let displayName = "OpenRouter"
     public let config: OpenRouterConfig
@@ -111,27 +111,44 @@ public struct OpenRouterClient: SttProvider, CleanupLlm {
             elapsedMs: Int(Date().timeIntervalSince(started) * 1000))
     }
 
-    /// Grammar/punctuation polish. Uses spec/prompts/cleanup.md.
-    public func cleanup(_ text: String, model: String?) async throws -> String {
+    /// Generic system+user chat call (capture engine, custom prompts). Unlike
+    /// `transcribe`, this works keyless so local Ollama endpoints just work.
+    public func complete(
+        system: String, user: String, model: String? = nil, temperature: Double = 0
+    ) async throws -> String {
         try await chat([
             "model": model ?? config.defaultLlmModel,
-            "temperature": 0.2,
+            "temperature": temperature,
             "messages": [
-                ["role": "system", "content": Prompts.cleanupSystem],
-                ["role": "user", "content": text],
+                ["role": "system", "content": system],
+                ["role": "user", "content": user],
             ],
         ])
     }
 
+    /// IntentLlm conformance (protocol has no default arguments).
+    public func complete(system: String, user: String, model: String?) async throws -> String {
+        try await complete(system: system, user: user, model: model, temperature: 0)
+    }
+
+    /// Grammar/punctuation polish. Uses spec/prompts/cleanup.md.
+    public func cleanup(_ text: String, model: String?) async throws -> String {
+        try await complete(
+            system: Prompts.cleanupSystem, user: text, model: model, temperature: 0.2)
+    }
+
+    /// Translate to a target language. Uses spec/prompts/translate.md.
+    public func translate(
+        _ text: String, to targetLanguage: String, model: String? = nil
+    ) async throws -> String {
+        let system = Prompts.translateSystem.replacingOccurrences(
+            of: "{{TARGET}}", with: targetLanguage)
+        return try await complete(system: system, user: text, model: model, temperature: 0.2)
+    }
+
     /// Structured notes from a long transcript. Uses spec/prompts/summary.md.
     public func summarize(_ transcript: String, model: String? = nil) async throws -> String {
-        try await chat([
-            "model": model ?? config.defaultLlmModel,
-            "temperature": 0.3,
-            "messages": [
-                ["role": "system", "content": Prompts.summarySystem],
-                ["role": "user", "content": transcript],
-            ],
-        ])
+        try await complete(
+            system: Prompts.summarySystem, user: transcript, model: model, temperature: 0.3)
     }
 }

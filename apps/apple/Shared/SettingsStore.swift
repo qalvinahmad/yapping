@@ -33,6 +33,11 @@ struct AppSettings {
     var openrouterApiKey = ""
     var localServerURL = "http://127.0.0.1:8080/v1"
     var llmCleanup = false
+    /// Capture Engine: extract tasks/ideas/notes into the AI Inbox.
+    var captureEnabled = false
+    /// Optional OpenAI-compatible chat endpoint for LLM steps (e.g. Ollama).
+    /// Empty = OpenRouter.
+    var llmBaseURL = ""
 }
 
 /// Non-secret settings + history in UserDefaults; keys in the Keychain.
@@ -55,6 +60,8 @@ struct SettingsStore {
             settings.localServerURL =
                 json["localServerUrl"] as? String ?? "http://127.0.0.1:8080/v1"
             settings.llmCleanup = json["llmCleanup"] as? Bool ?? false
+            settings.captureEnabled = json["captureEnabled"] as? Bool ?? false
+            settings.llmBaseURL = json["llmBaseUrl"] as? String ?? ""
         }
         settings.groqApiKey = keychain.read(KeychainStore.groq)
         settings.openaiApiKey = keychain.read(KeychainStore.openai)
@@ -76,6 +83,8 @@ struct SettingsStore {
                 "language": settings.language,
                 "localServerUrl": settings.localServerURL,
                 "llmCleanup": settings.llmCleanup,
+                "captureEnabled": settings.captureEnabled,
+                "llmBaseUrl": settings.llmBaseURL,
             ] as [String: Any],
             forKey: Self.settingsKey)
     }

@@ -106,6 +106,19 @@ platforms). Reuse: depend on `yapping_core` by path and mirror
 
 ---
 
+## The Capture Engine (same API in all three cores)
+
+```
+extractIntents(cleanedText, llm)  →  CapturedItem[]   // spec/capture-contract.md
+llm = OpenRouterClient(apiKey)                        // cloud
+llm = OpenRouterClient(baseUrl: "http://localhost:11434/v1")  // local Ollama, keyless
+```
+
+Every app wires it the same way: transcribe → post-process → `extractIntents`
+→ append to the AI Inbox (persisted locally). The `llmBaseUrl` setting in each
+app switches between OpenRouter and a local model (recommendation: Qwen 3 8B
+via Ollama for intent extraction).
+
 ## Adding a provider (the reuse contract in practice)
 
 1. `spec/provider-contract.md` — add the catalog row + any new error rules.

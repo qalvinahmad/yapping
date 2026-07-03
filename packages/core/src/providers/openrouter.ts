@@ -1,6 +1,11 @@
 import { audioToBase64, openRouterAudioFormat } from "../audio.js";
+import type { IntentLlm } from "../capture.js";
 import { requestJson, requireText } from "../http.js";
-import { CLEANUP_SYSTEM_PROMPT, SUMMARY_SYSTEM_PROMPT } from "../prompts.js";
+import {
+  CLEANUP_SYSTEM_PROMPT,
+  SUMMARY_SYSTEM_PROMPT,
+  TRANSLATE_SYSTEM_PROMPT,
+} from "../prompts.js";
 import {
   TranscriptionError,
   type SttProvider,
@@ -33,7 +38,7 @@ export interface OpenRouterConfig {
  * audio-capable chat models via `input_audio` content parts (wav/mp3 base64).
  * The same client doubles as the LLM backend for cleanup and summaries.
  */
-export class OpenRouterClient implements SttProvider {
+export class OpenRouterClient implements SttProvider, IntentLlm {
   readonly id = "openrouter";
   readonly displayName = "OpenRouter";
 
@@ -121,20 +126,42 @@ export class OpenRouterClient implements SttProvider {
     return { text, providerId: this.id, model, elapsedMs: Date.now() - started };
   }
 
-  /** Grammar/punctuation polish. Uses spec/prompts/cleanup.md. */
-  async cleanup(text: string, options?: { model?: string; signal?: AbortSignal }): Promise<string> {
+  /**
+   * Generic system+user chat call (capture engine, custom prompts). Unlike
+   * `transcribe`, this works keyless so local Ollama endpoints just work.
+   */
+  async complete(
+    system: string,
+    user: string,
+    options?: { model?: string; signal?: AbortSignal; temperature?: number },
+  ): Promise<string> {
     const model = options?.model ?? this.config.defaultLlmModel ?? "google/gemini-2.5-flash";
     return this.chat(
       {
         model,
-        temperature: 0.2,
+        temperature: options?.temperature ?? 0,
         messages: [
-          { role: "system", content: CLEANUP_SYSTEM_PROMPT },
-          { role: "user", content: text },
+          { role: "system", content: system },
+          { role: "user", content: user },
         ],
       },
       options?.signal,
     );
+  }
+
+  /** Grammar/punctuation polish. Uses spec/prompts/cleanup.md. */
+  async cleanup(text: string, options?: { model?: string; signal?: AbortSignal }): Promise<string> {
+    return this.complete(CLEANUP_SYSTEM_PROMPT, text, { ...options, temperature: 0.2 });
+  }
+
+  /** Translate to a target language. Uses spec/prompts/translate.md. */
+  async translate(
+    text: string,
+    targetLanguage: string,
+    options?: { model?: string; signal?: AbortSignal },
+  ): Promise<string> {
+    const system = TRANSLATE_SYSTEM_PROMPT.replace("{{TARGET}}", targetLanguage);
+    return this.complete(system, text, { ...options, temperature: 0.2 });
   }
 
   /** Structured notes from a long transcript. Uses spec/prompts/summary.md. */
@@ -142,17 +169,6 @@ export class OpenRouterClient implements SttProvider {
     transcript: string,
     options?: { model?: string; signal?: AbortSignal },
   ): Promise<string> {
-    const model = options?.model ?? this.config.defaultLlmModel ?? "google/gemini-2.5-flash";
-    return this.chat(
-      {
-        model,
-        temperature: 0.3,
-        messages: [
-          { role: "system", content: SUMMARY_SYSTEM_PROMPT },
-          { role: "user", content: transcript },
-        ],
-      },
-      options?.signal,
-    );
+    return this.complete(SUMMARY_SYSTEM_PROMPT, transcript, { ...options, temperature: 0.3 });
   }
 }

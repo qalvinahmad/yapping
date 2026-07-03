@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CheckIcon, CopyIcon, MicIcon, SettingsIcon, StopIcon, TrashIcon } from "./icons.js";
+import { loadInbox, saveInbox, withCaptured, type InboxItem } from "./inbox.js";
 import {
   DEFAULT_SETTINGS,
   PROVIDER_LABELS,
@@ -37,8 +38,14 @@ export default function App() {
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
+  const [inbox, setInbox] = useState<InboxItem[]>(loadInbox);
   const [showSettings, setShowSettings] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // Persist outside the updaters — StrictMode double-invokes them in dev.
+  useEffect(() => {
+    saveInbox(inbox);
+  }, [inbox]);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -95,6 +102,10 @@ export default function App() {
           const outcome = await transcribeBlob(blob, mimeType, settings, setStatus);
           setResult(outcome.text);
           pushHistory(outcome.text, outcome.providerLabel);
+          if (outcome.captured.length > 0) {
+            const captured = outcome.captured;
+            setInbox((prev) => withCaptured(prev, captured));
+          }
           try {
             await navigator.clipboard.writeText(outcome.text);
             setStatus("Copied to clipboard");
@@ -272,8 +283,29 @@ export default function App() {
               checked={settings.llmCleanup}
               onChange={(e) => updateSettings({ llmCleanup: e.target.checked })}
             />
-            LLM cleanup after transcription (uses OpenRouter key)
+            LLM cleanup after transcription
           </label>
+
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={settings.captureEnabled}
+              onChange={(e) => updateSettings({ captureEnabled: e.target.checked })}
+            />
+            AI Capture — extract tasks, ideas &amp; notes into the Inbox
+          </label>
+
+          {(settings.llmCleanup || settings.captureEnabled) && (
+            <label>
+              LLM endpoint (optional — e.g. Ollama http://localhost:11434/v1; empty = OpenRouter)
+              <input
+                type="text"
+                value={settings.llmBaseUrl}
+                onChange={(e) => updateSettings({ llmBaseUrl: e.target.value })}
+                placeholder="http://localhost:11434/v1"
+              />
+            </label>
+          )}
 
           <p className="hint">
             Keys are stored only in this browser and sent only to the provider you pick.
@@ -317,6 +349,77 @@ export default function App() {
           </section>
         )}
       </main>
+
+      {inbox.length > 0 && (
+        <section className="history inbox">
+          <div className="history-header">
+            <h2>AI Inbox</h2>
+            <button
+              className="ghost-button"
+              onClick={() => {
+                saveInbox([]);
+                setInbox([]);
+              }}
+              aria-label="Clear inbox"
+            >
+              <TrashIcon />
+            </button>
+          </div>
+          <ul>
+            {inbox.map((item) => (
+              <li key={item.id} className={`card inbox-item ${item.done ? "done" : ""}`}>
+                <div className="inbox-main">
+                  <button
+                    className="check-button"
+                    aria-label={item.done ? "Mark as not done" : "Mark as done"}
+                    onClick={() =>
+                      setInbox((prev) => {
+                        const next = prev.map((entry) =>
+                          entry.id === item.id ? { ...entry, done: !entry.done } : entry,
+                        );
+                        saveInbox(next);
+                        return next;
+                      })
+                    }
+                  >
+                    {item.done ? <CheckIcon size={14} /> : null}
+                  </button>
+                  <div>
+                    <p className="inbox-title">{item.title}</p>
+                    {item.details && <p className="inbox-details">{item.details}</p>}
+                    <div className="history-meta">
+                      <span className={`tag kind-${item.kind}`}>{item.kind}</span>
+                      {item.due && <span>due: {item.due}</span>}
+                      {item.person && <span>{item.person}</span>}
+                      {item.project && <span>{item.project}</span>}
+                      {item.priority && <span>{item.priority}</span>}
+                      {item.mood && <span>mood: {item.mood}</span>}
+                      {item.tags.map((tag) => (
+                        <span key={tag} className="tag">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  className="ghost-button"
+                  aria-label="Delete item"
+                  onClick={() =>
+                    setInbox((prev) => {
+                      const next = prev.filter((entry) => entry.id !== item.id);
+                      saveInbox(next);
+                      return next;
+                    })
+                  }
+                >
+                  <TrashIcon size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {history.length > 0 && (
         <section className="history">

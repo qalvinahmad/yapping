@@ -51,12 +51,49 @@ bool providerNeedsKey(AppSettings settings) {
   }
 }
 
-/// Transcribe a recorded WAV file, then run the shared post-processing
-/// pipeline (fillers → dictionary → optional LLM cleanup).
+/// LLM client for cleanup/capture. `llmBaseUrl` points at any OpenAI-compatible
+/// chat endpoint (e.g. local Ollama http://localhost:11434/v1, keyless);
+/// empty means OpenRouter with the user's key.
+OpenRouterClient? makeLlm(AppSettings settings) {
+  if (settings.llmBaseUrl.isNotEmpty) {
+    return OpenRouterClient(OpenRouterConfig(
+      apiKey: settings.openrouterApiKey.isEmpty ? null : settings.openrouterApiKey,
+      baseUrl: settings.llmBaseUrl,
+      appTitle: 'Yapping',
+      defaultLlmModel: 'qwen3:8b',
+    ));
+  }
+  if (settings.openrouterApiKey.isNotEmpty) {
+    return OpenRouterClient(OpenRouterConfig(
+      apiKey: settings.openrouterApiKey,
+      appTitle: 'Yapping',
+    ));
+  }
+  return null;
+}
+
+class TranscribeOutcome {
+  final String text;
+  final String providerId;
+  final String model;
+
+  /// Structured intents from the Capture Engine (empty when capture is off).
+  final List<CapturedItem> captured;
+
+  const TranscribeOutcome({
+    required this.text,
+    required this.providerId,
+    required this.model,
+    required this.captured,
+  });
+}
+
+/// Transcribe a recorded WAV file, run the shared post-processing pipeline
+/// (fillers → dictionary → optional LLM cleanup), then the Capture Engine.
 ///
 /// On-device transcription can take a while on first run (model download),
 /// so a longer timeout applies to the local provider.
-Future<TranscriptionResult> transcribeFile(
+Future<TranscribeOutcome> transcribeFile(
   String path,
   AppSettings settings, {
   void Function(String status)? onStatus,
@@ -77,17 +114,27 @@ Future<TranscriptionResult> transcribeFile(
         : defaultTimeout,
   );
 
-  final llm = settings.llmCleanup && settings.openrouterApiKey.isNotEmpty
-      ? OpenRouterClient(
-          OpenRouterConfig(apiKey: settings.openrouterApiKey, appTitle: 'Yapping'),
-        )
-      : null;
-  final cleaned = await postProcess(result.text, llm: llm);
+  final llm = makeLlm(settings);
+  final cleaned = await postProcess(
+    result.text,
+    llm: settings.llmCleanup ? llm : null,
+  );
 
-  return TranscriptionResult(
+  // Capture Engine: transcript → structured intents for the AI Inbox.
+  var captured = const <CapturedItem>[];
+  if (settings.captureEnabled && llm != null) {
+    onStatus?.call('Extracting tasks & ideas…');
+    try {
+      captured = await extractIntents(cleaned, llm);
+    } catch (_) {
+      // Capture is best-effort; the dictation result must never be lost to it.
+    }
+  }
+
+  return TranscribeOutcome(
     text: cleaned,
     providerId: result.providerId,
     model: result.model,
-    elapsedMs: result.elapsedMs,
+    captured: captured,
   );
 }

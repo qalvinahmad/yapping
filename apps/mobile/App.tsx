@@ -10,7 +10,6 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import {
-  FlatList,
   Modal,
   Pressable,
   ScrollView,
@@ -21,6 +20,9 @@ import {
   View,
 } from "react-native";
 
+import type { CapturedKind } from "@yapping/core";
+
+import { clearInbox, loadInbox, saveInbox, withCaptured, type InboxItem } from "./src/inbox";
 import {
   DEFAULT_SETTINGS,
   loadHistory,
@@ -57,10 +59,22 @@ const BG = "#F4F4F6";
 const SURFACE = "#FFFFFF";
 const DANGER = "#C25252";
 
+const KIND_COLORS: Record<CapturedKind, string> = {
+  task: "#2E7D43",
+  idea: "#A06B1F",
+  reminder: "#B04A4A",
+  journal: "#6A4FB3",
+  note: ACCENT,
+  question: "#2E7391",
+  shopping: "#A83E77",
+  event: "#3565A8",
+};
+
 export default function App() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState("Tap to dictate");
   const [error, setError] = useState("");
@@ -71,8 +85,14 @@ export default function App() {
     void (async () => {
       setSettings(await loadSettings());
       setHistory(await loadHistory());
+      setInbox(await loadInbox());
     })();
   }, []);
+
+  const updateInbox = async (next: InboxItem[]) => {
+    setInbox(next);
+    await saveInbox(next);
+  };
 
   const updateSettings = (patch: Partial<Settings>) => {
     setSettings((prev) => {
@@ -105,14 +125,18 @@ export default function App() {
       await recorder.stop();
       const uri = recorder.uri;
       if (!uri) throw new Error("No recording produced");
-      const text = await transcribeUri(uri, settings, setStatus);
-      setResult(text);
-      await Clipboard.setStringAsync(text);
-      setStatus("Copied to clipboard");
+      const outcome = await transcribeUri(uri, settings, setStatus);
+      setResult(outcome.text);
+      await Clipboard.setStringAsync(outcome.text);
+      setStatus(
+        outcome.captured.length > 0
+          ? `Copied — ${outcome.captured.length} item(s) captured to Inbox`
+          : "Copied to clipboard",
+      );
       const next = [
         {
           id: `${Date.now()}`,
-          text,
+          text: outcome.text,
           provider: settings.provider,
           createdAt: new Date().toISOString(),
         },
@@ -120,6 +144,9 @@ export default function App() {
       ].slice(0, 100);
       setHistory(next);
       await saveHistory(next);
+      if (outcome.captured.length > 0) {
+        await updateInbox(withCaptured(inbox, outcome.captured));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStatus("Tap to dictate");
@@ -149,52 +176,129 @@ export default function App() {
         </Pressable>
       </View>
 
-      <View style={styles.main}>
-        <Pressable
-          style={[
-            styles.recordButton,
-            phase === "recording" && styles.recording,
-            (phase === "processing" || keyMissing || localReason !== null) &&
-              styles.disabled,
-          ]}
-          disabled={phase === "processing" || keyMissing || localReason !== null}
-          onPress={phase === "recording" ? stopAndTranscribe : start}
-        >
-          <View style={phase === "recording" ? styles.stopShape : styles.micShape} />
-        </Pressable>
-        <Text style={styles.statusText}>
-          {localReason ??
-            (keyMissing
-              ? `Add a ${PROVIDER_LABELS[settings.provider]} key in Settings`
-              : status)}
-        </Text>
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        {result ? (
-          <View style={styles.card}>
-            <Text style={styles.resultText}>{result}</Text>
-            <Pressable
-              style={styles.ghostButton}
-              onPress={() => Clipboard.setStringAsync(result)}
-            >
-              <Text style={styles.ghostButtonText}>Copy</Text>
-            </Pressable>
-          </View>
-        ) : null}
-      </View>
-
-      {history.length > 0 && (
-        <View style={styles.historySection}>
-          <View style={styles.historyHeader}>
-            <Text style={styles.historyTitle}>HISTORY</Text>
-            <Pressable onPress={clearHistory}>
-              <Text style={styles.clearText}>Clear</Text>
-            </Pressable>
-          </View>
-          <FlatList
-            data={history}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.main}>
+          <Pressable
+            style={[
+              styles.recordButton,
+              phase === "recording" && styles.recording,
+              (phase === "processing" || keyMissing || localReason !== null) &&
+                styles.disabled,
+            ]}
+            disabled={phase === "processing" || keyMissing || localReason !== null}
+            onPress={phase === "recording" ? stopAndTranscribe : start}
+          >
+            <View style={phase === "recording" ? styles.stopShape : styles.micShape} />
+          </Pressable>
+          <Text style={styles.statusText}>
+            {localReason ??
+              (keyMissing
+                ? `Add a ${PROVIDER_LABELS[settings.provider]} key in Settings`
+                : status)}
+          </Text>
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {result ? (
+            <View style={styles.card}>
+              <Text style={styles.resultText}>{result}</Text>
               <Pressable
+                style={styles.ghostButton}
+                onPress={() => Clipboard.setStringAsync(result)}
+              >
+                <Text style={styles.ghostButtonText}>Copy</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+
+        {inbox.length > 0 && (
+          <View style={styles.historySection}>
+            <View style={styles.historyHeader}>
+              <Text style={styles.historyTitle}>AI INBOX</Text>
+              <Pressable
+                onPress={async () => {
+                  setInbox([]);
+                  await clearInbox();
+                }}
+              >
+                <Text style={styles.clearText}>Clear</Text>
+              </Pressable>
+            </View>
+            {inbox.map((item) => (
+              <View key={item.id} style={[styles.card, styles.inboxCard]}>
+                <Pressable
+                  style={[styles.checkBox, item.done && styles.checkBoxDone]}
+                  onPress={() =>
+                    updateInbox(
+                      inbox.map((entry) =>
+                        entry.id === item.id ? { ...entry, done: !entry.done } : entry,
+                      ),
+                    )
+                  }
+                >
+                  {item.done ? <Text style={styles.checkMark}>✓</Text> : null}
+                </Pressable>
+                <View style={styles.inboxBody}>
+                  <Text
+                    style={[styles.inboxTitle, item.done && styles.inboxTitleDone]}
+                  >
+                    {item.title}
+                  </Text>
+                  {item.details ? (
+                    <Text style={styles.historyMeta}>{item.details}</Text>
+                  ) : null}
+                  <View style={styles.metaRow}>
+                    <View
+                      style={[
+                        styles.kindChip,
+                        { backgroundColor: `${KIND_COLORS[item.kind]}22` },
+                      ]}
+                    >
+                      <Text style={[styles.kindChipText, { color: KIND_COLORS[item.kind] }]}>
+                        {item.kind}
+                      </Text>
+                    </View>
+                    {[
+                      item.due ? `due: ${item.due}` : null,
+                      item.person,
+                      item.project,
+                      item.priority,
+                      item.mood ? `mood: ${item.mood}` : null,
+                      ...item.tags,
+                    ]
+                      .filter((m): m is string => Boolean(m))
+                      .map((m) => (
+                        <Text key={m} style={styles.historyMeta}>
+                          {m}
+                        </Text>
+                      ))}
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() =>
+                    updateInbox(inbox.filter((entry) => entry.id !== item.id))
+                  }
+                >
+                  <Text style={styles.clearText}>×</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {history.length > 0 && (
+          <View style={styles.historySection}>
+            <View style={styles.historyHeader}>
+              <Text style={styles.historyTitle}>HISTORY</Text>
+              <Pressable onPress={clearHistory}>
+                <Text style={styles.clearText}>Clear</Text>
+              </Pressable>
+            </View>
+            {history.map((item) => (
+              <Pressable
+                key={item.id}
                 style={styles.card}
                 onPress={() => Clipboard.setStringAsync(item.text)}
               >
@@ -205,10 +309,10 @@ export default function App() {
                   {new Date(item.createdAt).toLocaleString()} · {item.provider}
                 </Text>
               </Pressable>
-            )}
-          />
-        </View>
-      )}
+            ))}
+          </View>
+        )}
+      </ScrollView>
 
       <Modal visible={showSettings} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
@@ -284,12 +388,36 @@ export default function App() {
               )}
 
               <View style={styles.switchRow}>
-                <Text style={styles.switchLabel}>LLM cleanup (OpenRouter)</Text>
+                <Text style={styles.switchLabel}>LLM cleanup</Text>
                 <Switch
                   value={settings.llmCleanup}
                   onValueChange={(llmCleanup) => updateSettings({ llmCleanup })}
                 />
               </View>
+
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>AI Capture (tasks & ideas → Inbox)</Text>
+                <Switch
+                  value={settings.captureEnabled}
+                  onValueChange={(captureEnabled) => updateSettings({ captureEnabled })}
+                />
+              </View>
+
+              {(settings.llmCleanup || settings.captureEnabled) && (
+                <View>
+                  <Text style={styles.fieldLabel}>
+                    LLM endpoint (optional, e.g. Ollama — empty = OpenRouter)
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={settings.llmBaseUrl}
+                    onChangeText={(llmBaseUrl) => updateSettings({ llmBaseUrl })}
+                    placeholder="http://192.168.1.10:11434/v1"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+              )}
 
               <Text style={styles.hint}>
                 Keys are stored only on this device and sent only to the provider you
@@ -336,6 +464,37 @@ function KeyField({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG, paddingTop: 64, paddingHorizontal: 20 },
+  scroll: { flex: 1 },
+  scrollContent: { paddingBottom: 40 },
+  inboxCard: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  inboxBody: { flex: 1, gap: 4 },
+  inboxTitle: { color: INK, fontSize: 14, fontWeight: "600" },
+  inboxTitleDone: { textDecorationLine: "line-through", color: INK_SOFT },
+  metaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+  },
+  kindChip: {
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  kindChipText: { fontSize: 12, fontWeight: "600" },
+  checkBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: "#B9BAC4",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  checkBoxDone: { backgroundColor: ACCENT, borderColor: ACCENT },
+  checkMark: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",

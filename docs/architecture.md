@@ -1,8 +1,15 @@
 # Yapping architecture
 
-Yapping is a cross-platform dictation app ("WisprFlow-style"): record speech, transcribe
-with local AI or a cloud provider, clean the text up, and hand it to the user (clipboard /
-paste / share sheet). One product, five ecosystems, two shared cores.
+Yapping is a cross-platform dictation + voice-capture app: record speech, transcribe
+with local AI or a cloud provider, clean the text up, then **understand** it — the
+Capture Engine turns transcripts into structured intents (tasks, ideas, journal,
+reminders) in an AI Inbox. One product, five ecosystems, three shared cores.
+
+```
+Mic → Whisper (local/cloud) → transcript → post-process → LLM capture → AI Inbox
+                                              ↓
+                                      clipboard / auto-paste
+```
 
 ## The reuse model
 
@@ -60,7 +67,13 @@ whisper.rn local mode works in a dev build. See `docs/platform-guide.md`.
    only on timeout / HTTP 429 / HTTP 5xx / network errors (policy from OpenWispher).
 4. **Post-processing pipeline** (from Muesli) — filler-word removal → personal
    dictionary replacements → optional LLM cleanup via OpenRouter/OpenAI-compatible.
-5. **Prompts** — one set in `spec/prompts/`, embedded verbatim in both cores.
+5. **Capture Engine** (`spec/capture-contract.md`) — `extractIntents()` sends the
+   cleaned transcript to an LLM (OpenRouter or **local Ollama** via the same
+   client, keyless) and parses the reply into typed `CapturedItem`s. Apps render
+   these in the AI Inbox.
+6. **LLM utilities** — `complete()` (generic), `cleanup()`, `translate()`,
+   `summarize()` on the OpenRouter client.
+7. **Prompts** — one set in `spec/prompts/`, embedded verbatim in all cores.
 
 ## What stays per-app (thin platform layer)
 

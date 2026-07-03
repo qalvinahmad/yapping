@@ -6,7 +6,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:yapping_core/yapping_core.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'hotkey_service.dart';
+import 'inbox_store.dart';
 import 'paste_service.dart';
 import 'settings_sheet.dart';
 import 'settings_store.dart';
@@ -27,8 +30,10 @@ class _HomePageState extends State<HomePage> {
   final _paste = PasteService();
 
   SettingsStore? _store;
+  InboxStore? _inboxStore;
   AppSettings _settings = AppSettings();
   List<HistoryEntry> _history = [];
+  List<InboxItem> _inbox = [];
   Phase _phase = Phase.idle;
   String _status = '';
   String? _error;
@@ -43,10 +48,13 @@ class _HomePageState extends State<HomePage> {
   Future<void> _init() async {
     final store = await SettingsStore.load();
     final settings = await store.readSettings();
+    final inboxStore = InboxStore(await SharedPreferences.getInstance());
     setState(() {
       _store = store;
       _settings = settings;
       _history = store.readHistory();
+      _inboxStore = inboxStore;
+      _inbox = inboxStore.read();
     });
     await _syncHotkey();
   }
@@ -149,8 +157,16 @@ class _HomePageState extends State<HomePage> {
       );
       final history = [entry, ..._history];
       await _store?.writeHistory(history);
+      var inbox = _inbox;
+      if (result.captured.isNotEmpty) {
+        inbox = InboxStore.withCaptured(_inbox, result.captured);
+        await _inboxStore?.write(inbox);
+      }
       await Clipboard.setData(ClipboardData(text: result.text));
       var status = 'Copied to clipboard';
+      if (result.captured.isNotEmpty) {
+        status = 'Copied — ${result.captured.length} item(s) captured to Inbox';
+      }
       if (_settings.autoPaste && await _paste.isAccessAllowed()) {
         await _paste.pasteClipboard();
         status = 'Pasted into the focused app';
@@ -158,6 +174,7 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _result = result.text;
         _history = history;
+        _inbox = inbox;
         _status = status;
       });
     } on TranscriptionException catch (e) {
@@ -267,6 +284,30 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             if (_result.isNotEmpty) _resultCard(theme),
+            if (_inbox.isNotEmpty) ...[
+              const SizedBox(height: 32),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'AI INBOX',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.outline,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    tooltip: 'Clear inbox',
+                    onPressed: () async {
+                      await _inboxStore?.clear();
+                      setState(() => _inbox = []);
+                    },
+                  ),
+                ],
+              ),
+              ..._inbox.map((entry) => _inboxCard(theme, entry)),
+            ],
             if (_history.isNotEmpty) ...[
               const SizedBox(height: 32),
               Row(
@@ -345,6 +386,117 @@ class _HomePageState extends State<HomePage> {
               },
               icon: const Icon(Icons.copy_rounded, size: 16),
               label: const Text('Copy'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _kindColors = <CapturedKind, Color>{
+    CapturedKind.task: Color(0xFF2E7D43),
+    CapturedKind.idea: Color(0xFFA06B1F),
+    CapturedKind.reminder: Color(0xFFB04A4A),
+    CapturedKind.journal: Color(0xFF6A4FB3),
+    CapturedKind.note: Color(0xFF5A5FCF),
+    CapturedKind.question: Color(0xFF2E7391),
+    CapturedKind.shopping: Color(0xFFA83E77),
+    CapturedKind.event: Color(0xFF3565A8),
+  };
+
+  Widget _kindChip(CapturedKind kind) {
+    final color = _kindColors[kind] ?? const Color(0xFF5A5FCF);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        kind.name,
+        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Widget _inboxCard(ThemeData theme, InboxItem entry) {
+    final item = entry.item;
+    final meta = <String>[
+      if (item.due != null) 'due: ${item.due}',
+      if (item.person != null) item.person!,
+      if (item.project != null) item.project!,
+      if (item.priority != null) item.priority!.name,
+      if (item.mood != null) 'mood: ${item.mood}',
+      ...item.tags,
+    ];
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Checkbox(
+              value: entry.done,
+              onChanged: (value) async {
+                final next = _inbox
+                    .map((e) => e.id == entry.id
+                        ? e.copyWith(done: value ?? false)
+                        : e)
+                    .toList();
+                await _inboxStore?.write(next);
+                setState(() => _inbox = next);
+              },
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      decoration:
+                          entry.done ? TextDecoration.lineThrough : null,
+                      color: entry.done ? theme.colorScheme.outline : null,
+                    ),
+                  ),
+                  if (item.details != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        item.details!,
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: theme.colorScheme.outline),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _kindChip(item.kind),
+                      ...meta.map((m) => Text(
+                            m,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.outline,
+                            ),
+                          )),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close_rounded, size: 18),
+              tooltip: 'Delete item',
+              onPressed: () async {
+                final next =
+                    _inbox.where((e) => e.id != entry.id).toList();
+                await _inboxStore?.write(next);
+                setState(() => _inbox = next);
+              },
             ),
           ],
         ),

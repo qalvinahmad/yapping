@@ -25,7 +25,19 @@
 - [x] **SwiftUI app** (`apps/apple`) — iOS + macOS targets via XcodeGen
 - [x] `docs/platform-guide.md` — per-platform usage + reuse guide
 
-## v0.3 — parity essentials
+## v0.3 — Capture Engine: Voice → Understanding → Inbox (shipped)
+
+- [x] `spec/capture-contract.md` + capture/translate prompts
+- [x] `extractIntents()` in all three cores — LLM → typed `CapturedItem[]`
+      (task/idea/reminder/journal/note/question/shopping/event), robust JSON
+      parsing, shared fixtures in all test suites
+- [x] `OpenRouterClient.complete()` (keyless-capable → **local Ollama** works
+      as the understanding LLM) + `translate()` in all cores
+- [x] **AI Inbox** in all four apps: captured items with kind chips, due/person/
+      project/tags/mood metadata, done-toggle, delete, clear, persisted locally
+- [x] LLM endpoint setting in all apps (Ollama URL; empty = OpenRouter)
+
+## v0.4 — parity essentials
 
 - [ ] Personal dictionary UI in all apps (cores already implement the engine)
 - [ ] Press-and-hold vs toggle recording modes everywhere
@@ -34,8 +46,20 @@
 - [ ] Android RN local mode: WAV/PCM recorder (e.g. react-native-audio-record)
       to unblock whisper.rn on Android
 - [ ] Swift app: WhisperKit on-device ASR adapter (iOS + macOS)
+- [ ] Voice commands routed from capture kinds ("cari catatan…" → search)
+- [ ] Translation UI (cores already ship `translate()`)
 
-## v0.4 — desktop power features (Swift macOS app)
+## v0.5 — Memory & Action Engine (the second-brain layer)
+
+- [ ] Structured store upgrade: SQLite (sqflite / GRDB / IndexedDB) replacing
+      the JSON inbox stores
+- [ ] Embeddings via OpenAI-compatible `/embeddings` (Ollama: nomic-embed /
+      bge-m3) + local vector search — semantic recall over the inbox
+- [ ] Auto-linking new captures to related old ones (knowledge graph v1)
+- [ ] Action engine: reminders/calendar per platform (EventKit, Android
+      intents, Windows notifications), email drafts
+
+## v0.6 — desktop power features (Swift macOS app)
 
 - [ ] Global hotkey (`RegisterEventHotKey`) + Escape-to-cancel
 - [ ] Auto-paste via CGEvent + Accessibility permission flow

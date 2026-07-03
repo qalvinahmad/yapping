@@ -45,11 +45,20 @@ struct SettingsView: View {
                 case .openrouter:
                     EmptyView()
                 }
-                if settings.provider == .openrouter || settings.llmCleanup {
+                if settings.provider == .openrouter || settings.llmCleanup
+                    || settings.captureEnabled
+                {
                     SecureField("OpenRouter API key (sk-or-…)", text: $settings.openrouterApiKey)
                 }
 
                 Toggle("LLM cleanup after transcription", isOn: $settings.llmCleanup)
+                Toggle("AI Capture — tasks & ideas → Inbox", isOn: $settings.captureEnabled)
+
+                if settings.llmCleanup || settings.captureEnabled {
+                    TextField(
+                        "LLM endpoint (optional, e.g. Ollama; empty = OpenRouter)",
+                        text: $settings.llmBaseURL)
+                }
 
                 Text(
                     "Keys are stored in the Keychain and sent only to the provider you pick."
