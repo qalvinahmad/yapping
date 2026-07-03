@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:hotkey_manager/hotkey_manager.dart';
 
+import 'hotkey_service.dart';
+import 'paste_service.dart';
 import 'settings_store.dart';
 
 /// Bottom sheet returning the edited [AppSettings] via Navigator.pop.
@@ -16,6 +19,11 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late ProviderChoice _provider;
   late String _language;
   late bool _llmCleanup;
+  late LocalModelChoice _localModel;
+  late bool _hotkeyEnabled;
+  late bool _autoPaste;
+  late HotKey _hotKey;
+  bool _pasteAccessAllowed = false;
   late final TextEditingController _groqKey;
   late final TextEditingController _openaiKey;
   late final TextEditingController _deepgramKey;
@@ -42,12 +50,22 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _provider = s.provider;
     _language = s.language;
     _llmCleanup = s.llmCleanup;
+    _localModel = s.localModel;
+    _hotkeyEnabled = s.hotkeyEnabled;
+    _autoPaste = s.autoPaste;
+    _hotKey = HotkeyService.fromJsonOrDefault(s.hotkeyJson);
     _groqKey = TextEditingController(text: s.groqApiKey);
     _openaiKey = TextEditingController(text: s.openaiApiKey);
     _deepgramKey = TextEditingController(text: s.deepgramApiKey);
     _elevenlabsKey = TextEditingController(text: s.elevenlabsApiKey);
     _openrouterKey = TextEditingController(text: s.openrouterApiKey);
     _localServerUrl = TextEditingController(text: s.localServerUrl);
+    _checkPasteAccess();
+  }
+
+  Future<void> _checkPasteAccess() async {
+    final allowed = await PasteService().isAccessAllowed();
+    if (mounted) setState(() => _pasteAccessAllowed = allowed);
   }
 
   @override
@@ -72,6 +90,10 @@ class _SettingsSheetState extends State<SettingsSheet> {
       openrouterApiKey: _openrouterKey.text.trim(),
       localServerUrl: _localServerUrl.text.trim(),
       llmCleanup: _llmCleanup,
+      localModel: _localModel,
+      hotkeyEnabled: _hotkeyEnabled,
+      autoPaste: _autoPaste,
+      hotkeyJson: _hotKey.toJson(),
     ));
   }
 
@@ -90,6 +112,17 @@ class _SettingsSheetState extends State<SettingsSheet> {
       ),
     );
   }
+
+  Widget _sectionLabel(ThemeData theme, String text) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 4),
+        child: Text(
+          text,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.outline,
+            letterSpacing: 1.2,
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +167,22 @@ class _SettingsSheetState extends State<SettingsSheet> {
               onChanged: (value) =>
                   setState(() => _language = value ?? _language),
             ),
+            if (_provider == ProviderChoice.local) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<LocalModelChoice>(
+                initialValue: _localModel,
+                decoration: const InputDecoration(
+                  labelText: 'On-device model (downloads on first use)',
+                  border: OutlineInputBorder(),
+                ),
+                items: LocalModelChoice.values
+                    .map(
+                        (m) => DropdownMenuItem(value: m, child: Text(m.label)))
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _localModel = value ?? _localModel),
+              ),
+            ],
             if (_provider == ProviderChoice.groq)
               _keyField(_groqKey, 'Groq API key', hint: 'gsk_…'),
             if (_provider == ProviderChoice.openai)
@@ -154,8 +203,56 @@ class _SettingsSheetState extends State<SettingsSheet> {
               value: _llmCleanup,
               onChanged: (value) => setState(() => _llmCleanup = value),
             ),
+            if (HotkeyService.isSupported) ...[
+              _sectionLabel(theme, 'DESKTOP'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Global hotkey'),
+                subtitle:
+                    const Text('Start/stop dictation from any application'),
+                value: _hotkeyEnabled,
+                onChanged: (value) => setState(() => _hotkeyEnabled = value),
+              ),
+              if (_hotkeyEnabled)
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Shortcut (click, then press keys)',
+                    border: OutlineInputBorder(),
+                  ),
+                  child: HotKeyRecorder(
+                    initalHotKey: _hotKey,
+                    onHotKeyRecorded: (hotKey) => setState(() {
+                      _hotKey = HotKey(
+                        key: hotKey.key,
+                        modifiers: hotKey.modifiers,
+                        scope: HotKeyScope.system,
+                      );
+                    }),
+                  ),
+                ),
+              if (PasteService.isSupported)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-paste'),
+                  subtitle: const Text(
+                      'Type the result into the focused app (Cmd/Ctrl+V)'),
+                  value: _autoPaste,
+                  onChanged: (value) => setState(() => _autoPaste = value),
+                ),
+              if (_autoPaste && !_pasteAccessAllowed)
+                OutlinedButton(
+                  onPressed: () async {
+                    await PasteService().requestAccess();
+                    await _checkPasteAccess();
+                  },
+                  child:
+                      const Text('Grant Accessibility access (macOS)'),
+                ),
+            ],
+            const SizedBox(height: 8),
             Text(
-              'Keys are stored only on this device and sent only to the provider you pick.',
+              'Keys are stored in the OS secure store (Keychain / Keystore / '
+              'DPAPI) and sent only to the provider you pick.',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.outline),
             ),

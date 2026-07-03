@@ -37,6 +37,11 @@ Thumbs.db
 .vscode/
 *.iml
 
+# Swift / Xcode
+.build/
+apps/apple/Yapping.xcodeproj/
+DerivedData/
+
 # Build outputs
 *.apk
 *.aab

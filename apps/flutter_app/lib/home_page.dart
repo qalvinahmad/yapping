@@ -6,6 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:yapping_core/yapping_core.dart';
 
+import 'hotkey_service.dart';
+import 'paste_service.dart';
 import 'settings_sheet.dart';
 import 'settings_store.dart';
 import 'transcriber.dart';
@@ -21,6 +23,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _recorder = AudioRecorder();
+  final _hotkeys = HotkeyService();
+  final _paste = PasteService();
 
   SettingsStore? _store;
   AppSettings _settings = AppSettings();
@@ -38,15 +42,30 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _init() async {
     final store = await SettingsStore.load();
+    final settings = await store.readSettings();
     setState(() {
       _store = store;
-      _settings = store.readSettings();
+      _settings = settings;
       _history = store.readHistory();
     });
+    await _syncHotkey();
+  }
+
+  Future<void> _syncHotkey() async {
+    if (!HotkeyService.isSupported) return;
+    if (_settings.hotkeyEnabled) {
+      await _hotkeys.register(
+        HotkeyService.fromJsonOrDefault(_settings.hotkeyJson),
+        _toggleRecording,
+      );
+    } else {
+      await _hotkeys.unregisterAll();
+    }
   }
 
   @override
   void dispose() {
+    _hotkeys.unregisterAll();
     _recorder.dispose();
     super.dispose();
   }
@@ -114,7 +133,13 @@ class _HomePageState extends State<HomePage> {
       _status = 'Transcribing…';
     });
     try {
-      final result = await transcribeFile(path, _settings);
+      final result = await transcribeFile(
+        path,
+        _settings,
+        onStatus: (status) {
+          if (mounted) setState(() => _status = status);
+        },
+      );
       final entry = HistoryEntry(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         text: result.text,
@@ -125,10 +150,15 @@ class _HomePageState extends State<HomePage> {
       final history = [entry, ..._history];
       await _store?.writeHistory(history);
       await Clipboard.setData(ClipboardData(text: result.text));
+      var status = 'Copied to clipboard';
+      if (_settings.autoPaste && await _paste.isAccessAllowed()) {
+        await _paste.pasteClipboard();
+        status = 'Pasted into the focused app';
+      }
       setState(() {
         _result = result.text;
         _history = history;
-        _status = 'Copied to clipboard';
+        _status = status;
       });
     } on TranscriptionException catch (e) {
       setState(() {
@@ -157,6 +187,7 @@ class _HomePageState extends State<HomePage> {
     if (updated != null) {
       await _store?.writeSettings(updated);
       setState(() => _settings = updated);
+      await _syncHotkey();
     }
   }
 

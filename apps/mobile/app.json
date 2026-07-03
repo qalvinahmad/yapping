@@ -15,7 +15,9 @@
     },
     "android": {
       "package": "works.yapping.mobile",
-      "permissions": ["android.permission.RECORD_AUDIO"],
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#ECEDFB",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -33,7 +35,8 @@
         {
           "microphonePermission": "Yapping records your voice to transcribe it into text."
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

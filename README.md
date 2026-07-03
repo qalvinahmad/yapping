@@ -23,21 +23,26 @@ re-expressing their best ideas as a platform-neutral spec implemented in
 TypeScript and Dart. See [docs/reference-muesli.md](docs/reference-muesli.md) and
 [docs/reference-openwispher.md](docs/reference-openwispher.md).
 
-## Ecosystem coverage
+## Ecosystem coverage — native-first, one spec
 
-| Platform | App | Local AI | Cloud STT |
-|---|---|---|---|
-| Android | `apps/flutter_app` **and** `apps/mobile` (React Native) | whisper.cpp (roadmap adapter) | ✅ |
-| iOS | `apps/flutter_app` **and** `apps/mobile` | whisper.cpp (roadmap adapter) | ✅ |
-| Web | `apps/web` (React + Vite) | ✅ transformers.js in-browser | ✅ |
-| Windows | `apps/flutter_app` | ✅ local whisper server | ✅ |
-| macOS | `apps/flutter_app` | ✅ local whisper server | ✅ |
+| Platform | App | UI toolkit | Core | Local AI |
+|---|---|---|---|---|
+| iOS | `apps/apple` | **Swift + SwiftUI** | `YappingCore` (Swift) | WhisperKit (roadmap) |
+| macOS | `apps/apple` | **Swift + SwiftUI** | `YappingCore` (Swift) | ✅ local whisper server |
+| Web | `apps/web` | **React `.tsx`** | `@yapping/core` (TS) | ✅ transformers.js in-browser |
+| Android | `apps/mobile` | **React Native (Expo)** | `@yapping/core` (TS) | cloud today (see roadmap) |
+| Windows / Linux | `apps/flutter_app` | **Flutter** | `yapping_core` (Dart) | ✅ whisper.cpp FFI + local server |
+
+The Flutter app also runs on Android/iOS/macOS, and the RN app on iOS — the
+table shows each app's *primary* assignment. Full per-platform instructions:
+[docs/platform-guide.md](docs/platform-guide.md).
 
 **Cloud providers (BYOK):** Groq (Whisper), Deepgram, ElevenLabs, OpenRouter
 (audio-capable chat models), any OpenAI-compatible endpoint.
-**Local AI:** transformers.js on web; whisper.cpp / faster-whisper server on desktop;
-whisper.cpp bindings on mobile (roadmap). **Post-processing:** filler-word removal,
-personal dictionary, optional LLM cleanup via OpenRouter or local Ollama.
+**Post-processing:** filler-word removal, personal dictionary, optional LLM
+cleanup via OpenRouter or local Ollama. **Key storage:** Keychain (Apple),
+Keystore/SecureStore (Android), DPAPI (Windows), flutter_secure_storage / expo-secure-store.
+**Desktop extras (Flutter):** global hotkey (Alt+Space) + auto-paste into the focused app.
 
 ## Repository layout
 
@@ -46,12 +51,14 @@ yapping/
 ├── spec/                    # ⭐ source of truth: provider contract + shared prompts
 ├── packages/
 │   ├── core/                # @yapping/core — TypeScript (web, React Native, Node)
-│   └── yapping_core/        # Dart mirror (Flutter)
+│   ├── yapping_core/        # Dart implementation (Flutter)
+│   └── YappingCore/         # Swift package (iOS, macOS)
 ├── apps/
+│   ├── apple/               # SwiftUI app — iOS + macOS targets (XcodeGen)
 │   ├── web/                 # React + Vite (Web)
-│   ├── mobile/              # Expo React Native (Android, iOS)
-│   └── flutter_app/         # Flutter (Android, iOS, Windows, macOS)
-├── docs/                    # architecture, providers, local AI, reference-repo analyses
+│   ├── mobile/              # Expo React Native (Android-first)
+│   └── flutter_app/         # Flutter (Windows/Linux-first, runs everywhere)
+├── docs/                    # platform guide, architecture, providers, local AI, references
 ├── muesli-main/             # reference repo (MIT) — not part of the Yapping source tree
 └── openwispher-main/        # reference repo (NO LICENSE — do not copy code from it)
 ```
@@ -60,6 +67,14 @@ The two `*-main/` folders are vendored reference material and are excluded from 
 (see `.gitignore`) — clone them from upstream if you want them.
 
 ## Quick start
+
+### iOS / macOS (Swift)
+
+```bash
+brew install xcodegen
+cd apps/apple && xcodegen generate && open Yapping.xcodeproj
+# schemes: Yapping-macOS, Yapping-iOS
+```
 
 ### Web
 
@@ -72,15 +87,15 @@ npm run dev -w yapping-web        # http://localhost:5173
 Pick **Local (in-browser)** for zero-key on-device Whisper, or enter a Groq /
 Deepgram / ElevenLabs / OpenRouter key in Settings.
 
-### Flutter (Android, iOS, Windows, macOS)
+### Windows / Linux (Flutter — also runs on Android/iOS/macOS)
 
 ```bash
 cd apps/flutter_app
 flutter pub get
-flutter run                        # pick a device: android / ios / macos / windows
+flutter run                        # pick a device: windows / linux / android / ios / macos
 ```
 
-### React Native (Android, iOS)
+### Android (React Native)
 
 ```bash
 npm install && npm run build -w @yapping/core   # once, at the repo root
@@ -96,7 +111,8 @@ whisper-server -m ggml-base.bin --port 8080
 # then choose the "Local server" preset in any app's settings
 ```
 
-More: [docs/local-ai.md](docs/local-ai.md) · [docs/providers.md](docs/providers.md) ·
+More: [docs/platform-guide.md](docs/platform-guide.md) ·
+[docs/local-ai.md](docs/local-ai.md) · [docs/providers.md](docs/providers.md) ·
 [docs/architecture.md](docs/architecture.md) · [docs/roadmap.md](docs/roadmap.md)
 
 ## Security
@@ -109,8 +125,9 @@ More: [docs/local-ai.md](docs/local-ai.md) · [docs/providers.md](docs/providers
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The golden rule: `spec/` first, then both
-cores, then apps. CI runs the TS tests, Dart tests, and Flutter analyze on every PR.
+See [CONTRIBUTING.md](CONTRIBUTING.md). The golden rule: `spec/` first, then the
+three cores (TS, Dart, Swift), then apps. CI runs the TS, Dart, and Swift test
+suites plus Flutter analyze and the RN typecheck on every PR.
 
 ## Acknowledgements
 

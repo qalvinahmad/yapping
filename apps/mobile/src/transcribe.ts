@@ -9,10 +9,13 @@ import {
   type SttProvider,
 } from "@yapping/core";
 
+import { localWhisperUnavailableReason, transcribeLocally } from "./localWhisper";
 import type { Settings } from "./settings";
 
 function buildProvider(settings: Settings): SttProvider {
   switch (settings.provider) {
+    case "local":
+      throw new Error("local provider is handled by transcribeUri directly");
     case "groq":
       return new OpenAICompatibleStt({
         ...OPENAI_COMPATIBLE_PRESETS.groq,
@@ -37,6 +40,8 @@ function buildProvider(settings: Settings): SttProvider {
 
 export function missingKey(settings: Settings): boolean {
   switch (settings.provider) {
+    case "local":
+      return false;
     case "groq":
       return !settings.groqApiKey;
     case "openai":
@@ -50,32 +55,50 @@ export function missingKey(settings: Settings): boolean {
   }
 }
 
+/** Non-null when the local provider cannot run on this device/build. */
+export function localUnavailableReason(settings: Settings): string | null {
+  return settings.provider === "local" ? localWhisperUnavailableReason() : null;
+}
+
 /**
- * Transcribe a recorded file by URI (expo-audio output, .m4a), then run the
- * shared post-processing pipeline.
+ * Transcribe a recorded file by URI, then run the shared post-processing
+ * pipeline. Cloud providers receive the m4a recording; the local provider
+ * expects a WAV recording (App.tsx switches recording options for it).
  *
- * Note: OpenRouter input_audio only accepts wav/mp3 — expo-audio records AAC,
- * so on this app OpenRouter works best as the LLM-cleanup backend while a
+ * Note: OpenRouter input_audio only accepts wav/mp3 — with the default m4a
+ * recording OpenRouter works best as the LLM-cleanup backend while a
  * dedicated STT provider does the transcription.
  */
-export async function transcribeUri(uri: string, settings: Settings): Promise<string> {
-  const provider = buildProvider(settings);
-  const result = await transcribeWithFallback(
-    {
-      audio: {
-        kind: "fileUri",
-        uri,
-        fileName: "dictation.m4a",
-        mimeType: "audio/m4a",
+export async function transcribeUri(
+  uri: string,
+  settings: Settings,
+  onStatus?: (status: string) => void,
+): Promise<string> {
+  let text: string;
+  if (settings.provider === "local") {
+    text = await transcribeLocally(uri, settings.language, onStatus);
+  } else {
+    const provider = buildProvider(settings);
+    const isWav = uri.toLowerCase().endsWith(".wav");
+    const result = await transcribeWithFallback(
+      {
+        audio: {
+          kind: "fileUri",
+          uri,
+          fileName: isWav ? "dictation.wav" : "dictation.m4a",
+          mimeType: isWav ? "audio/wav" : "audio/m4a",
+        },
+        language: settings.language,
       },
-      language: settings.language,
-    },
-    { primary: provider },
-  );
+      { primary: provider },
+    );
+    text = result.text;
+  }
 
   const llm =
     settings.llmCleanup && settings.openrouterApiKey
       ? new OpenRouterClient({ apiKey: settings.openrouterApiKey, appTitle: "Yapping" })
       : undefined;
-  return postProcess(result.text, { llm });
+  if (llm) onStatus?.("Polishing with LLM…");
+  return postProcess(text, { llm });
 }

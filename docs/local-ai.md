@@ -35,18 +35,32 @@ docker run -p 8000:8000 ghcr.io/speaches-ai/speaches:latest
 The Flutter desktop app treats this exactly like Groq — same client, different baseUrl,
 no API key. This is deliberately the *simplest possible* portable local path.
 
-### Android / iOS (Flutter) — whisper.cpp via FFI (roadmap, adapter ready)
+### Flutter (all platforms) — whisper.cpp via FFI (shipped)
 
-Add [`whisper_ggml`](https://pub.dev/packages/whisper_ggml) (whisper.cpp bindings) and
-implement `SttProvider` around it (~40 lines: model download + `transcribe(file)`).
-The provider registry in `apps/flutter_app` has a `local` slot reserved for it.
-Not bundled by default to keep the base APK small; see `docs/roadmap.md`.
+`apps/flutter_app` ships a **Local (on-device Whisper)** provider built on
+[`whisper_ggml`](https://pub.dev/packages/whisper_ggml) — whisper.cpp compiled as an
+FFI plugin for Android, iOS, macOS, Windows, and Linux. Pick tiny/base/small in
+Settings; the ggml model auto-downloads from HuggingFace on first use.
+Implementation: `apps/flutter_app/lib/local_whisper.dart` (~70 lines around the
+shared `SttProvider` contract).
 
-### Android / iOS (React Native) — whisper.rn (roadmap, adapter ready)
+### iOS (React Native) — whisper.rn (shipped, dev build)
 
-[`whisper.rn`](https://github.com/mybigday/whisper.rn) binds whisper.cpp for RN with
-Core ML support on iOS. Requires a dev build (not Expo Go). Same pattern: wrap it as
-an `SttProvider`, register it as `local`.
+`apps/mobile` ships a **Local** provider on
+[`whisper.rn`](https://github.com/mybigday/whisper.rn) (whisper.cpp bindings).
+Needs an Expo dev build (`npx expo run:ios`), not Expo Go. iOS records WAV via
+LINEARPCM; **Android is blocked** on a WAV/PCM recorder (expo-audio's
+MediaRecorder can't produce WAV) — tracked in the roadmap. On Android use a
+cloud provider or the Flutter app.
+
+### iOS / macOS (Swift) — WhisperKit (roadmap adapter)
+
+The natural on-device path for `apps/apple` is
+[WhisperKit](https://github.com/argmaxinc/WhisperKit) (MIT, CoreML/ANE — the
+same engine Muesli uses). Wrap it as an `SttProvider`:
+`transcribe()` → `WhisperKit.transcribe(audioPath:)`, register it in
+`AppModel.buildProvider()`. Until then, the macOS app's local path is the
+**Local server** preset above.
 
 ### LLM cleanup, locally
 

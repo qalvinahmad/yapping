@@ -10,37 +10,41 @@ Everything that *can* be platform-agnostic lives in a shared core. Everything th
 touches hardware (mic, hotkeys, clipboard, filesystem) stays thin and per-app.
 
 ```
-┌────────────────────────────────────────────────────────────────┐
-│                        spec/  (source of truth)                │
-│   provider contract · model/language catalog · shared prompts  │
-└──────────────┬─────────────────────────────┬───────────────────┘
-               │ implemented twice           │
-     ┌─────────▼──────────┐        ┌─────────▼──────────┐
-     │  packages/core     │        │ packages/yapping_core │
-     │  TypeScript        │        │  Dart               │
-     │  (web + React      │        │  (Flutter)          │
-     │   Native + Node)   │        │                     │
-     └───┬──────────┬─────┘        └─────────┬───────────┘
-         │          │                        │
-   ┌─────▼───┐ ┌────▼──────┐         ┌───────▼────────┐
-   │ apps/web│ │apps/mobile│         │ apps/flutter_app│
-   │ React   │ │ Expo RN   │         │ Flutter         │
-   │ (Web)   │ │ (Android, │         │ (Android, iOS,  │
-   │         │ │  iOS)     │         │  Windows, macOS)│
-   └─────────┘ └───────────┘         └────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                          spec/  (source of truth)                    │
+│     provider contract · model/language catalog · shared prompts      │
+└──────────┬──────────────────────────┬─────────────────────┬──────────┘
+           │        implemented three times                 │
+ ┌─────────▼──────────┐    ┌──────────▼─────────┐  ┌────────▼─────────┐
+ │  packages/core     │    │ packages/          │  │ packages/        │
+ │  TypeScript        │    │  yapping_core      │  │  YappingCore     │
+ │  (web + React      │    │  Dart (Flutter)    │  │  Swift Package   │
+ │   Native + Node)   │    │                    │  │  (iOS, macOS)    │
+ └───┬──────────┬─────┘    └─────────┬──────────┘  └────────┬─────────┘
+     │          │                    │                      │
+┌────▼────┐ ┌───▼───────┐   ┌────────▼────────┐   ┌─────────▼────────┐
+│ apps/web│ │apps/mobile│   │ apps/flutter_app│   │   apps/apple     │
+│ React   │ │ Expo RN   │   │ Flutter         │   │ SwiftUI          │
+│ (Web)   │ │ (Android) │   │ (Windows/Linux, │   │ (iOS + macOS     │
+│         │ │           │   │  runs anywhere) │   │  targets)        │
+└─────────┘ └───────────┘   └─────────────────┘   └──────────────────┘
 ```
 
-### Ecosystem coverage matrix
+### Ecosystem coverage matrix (native-first)
 
-| Ecosystem | App | Local AI | Cloud STT | Notes |
+| Ecosystem | Primary app | UI | Local AI | Cloud STT |
 |---|---|---|---|---|
-| **Android** | Flutter **and** Expo RN | whisper.cpp (`whisper_ggml` / `whisper.rn`) | ✅ | two implementations, same spec |
-| **iOS** | Flutter **and** Expo RN | whisper.cpp bindings | ✅ | |
-| **Web** | React (Vite) | transformers.js (WASM/WebGPU Whisper) | ✅ | in-browser, no server |
-| **Windows** | Flutter desktop | local OpenAI-compatible server (whisper.cpp server) | ✅ | |
-| **macOS** | Flutter desktop | local server; native ref apps in `muesli-main/` | ✅ | Muesli/OpenWispher remain the "pro" native macOS options |
+| **iOS** | `apps/apple` | Swift/SwiftUI | WhisperKit (roadmap adapter) | ✅ |
+| **macOS** | `apps/apple` | Swift/SwiftUI | local whisper server; WhisperKit roadmap | ✅ |
+| **Web** | `apps/web` | React `.tsx` | transformers.js (WASM/WebGPU) | ✅ |
+| **Android** | `apps/mobile` | React Native | cloud today; whisper.rn blocked on WAV recorder | ✅ |
+| **Windows/Linux** | `apps/flutter_app` | Flutter | whisper.cpp FFI (`whisper_ggml`) + local server | ✅ |
 
-## What lives in the cores (identical behavior, two languages)
+Secondary coverage: the Flutter app also builds for Android/iOS/macOS (with
+on-device whisper.cpp everywhere), and the RN app runs on iOS where its
+whisper.rn local mode works in a dev build. See `docs/platform-guide.md`.
+
+## What lives in the cores (identical behavior, three languages)
 
 1. **Types** — `AudioSource`, `TranscriptionRequest/Result`, `SttProvider`,
    `TranscriptionException` with a `shouldTryFallback` policy.
@@ -60,25 +64,29 @@ touches hardware (mic, hotkeys, clipboard, filesystem) stays thin and per-app.
 
 ## What stays per-app (thin platform layer)
 
-| Concern | Web | Expo RN | Flutter |
-|---|---|---|---|
-| Recording | `MediaRecorder` | `expo-av` | `record` plugin |
-| Local ASR | transformers.js | `whisper.rn` (optional) | `whisper_ggml` / local server |
-| Settings storage | `localStorage` | `AsyncStorage` | `shared_preferences` |
-| Output | clipboard API | clipboard + share | clipboard |
-| Hotkey | in-page key hold | n/a (foreground app) | desktop: `hotkey_manager` (roadmap) |
+| Concern | Web | Expo RN | Flutter | Swift (apple) |
+|---|---|---|---|---|
+| Recording | `MediaRecorder` | `expo-audio` | `record` plugin | `AVAudioRecorder` |
+| Local ASR | transformers.js | `whisper.rn` (iOS dev build) | `whisper_ggml` (FFI) | local server; WhisperKit roadmap |
+| Key storage | `localStorage` | `expo-secure-store` | `flutter_secure_storage` | Keychain |
+| Other settings | `localStorage` | `AsyncStorage` | `shared_preferences` | `UserDefaults` |
+| Output | clipboard API | clipboard | clipboard + auto-paste | NSPasteboard/UIPasteboard |
+| Hotkey | in-page key hold | n/a (foreground app) | ✅ `hotkey_manager` (Alt+Space) | roadmap (`RegisterEventHotKey`) |
 
 ## Security rules (non-negotiable)
 
-- API keys are **user-supplied (BYOK)** and stored on-device only
-  (localStorage / AsyncStorage / shared_preferences; Keychain/Keystore upgrade on the
-  roadmap). They are **never** compiled in, never sent anywhere except the provider.
+- API keys are **user-supplied (BYOK)** and stored on-device only — Keychain on
+  Apple platforms, Keystore-backed SecureStore on Android, DPAPI on Windows,
+  localStorage on web (browsers have no OS keychain). They are **never**
+  compiled in, never sent anywhere except the provider.
 - No `NEXT_PUBLIC_*` / `EXPO_PUBLIC_*` style secrets anywhere in this repo.
 - No analytics by default.
 
-## Why two cores instead of one?
+## Why three cores instead of one?
 
-Flutter cannot consume a TypeScript package, and web/RN cannot consume Dart. The
-alternative (FFI to a shared Rust/C core) is heavier than the logic justifies — the
-core is ~1k lines of HTTP clients + text processing. `spec/` keeps the two
-implementations honest; both test suites assert the same fixtures.
+Flutter cannot consume a TypeScript package, Swift apps cannot consume Dart, and
+web/RN cannot consume either. The alternative (FFI to a shared Rust/C core) is
+heavier than the logic justifies — each core is ~1k lines of HTTP clients + text
+processing, and idiomatic APIs per language beat binding glue at this size.
+`spec/` keeps the three implementations honest; all test suites assert the same
+fixtures (see the "shared test fixtures" section of the spec).

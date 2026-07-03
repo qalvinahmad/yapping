@@ -1,0 +1,70 @@
+# XcodeGen project definition. Regenerate the .xcodeproj with:
+#   brew install xcodegen && xcodegen generate
+name: Yapping
+options:
+  bundleIdPrefix: works.yapping
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+
+packages:
+  YappingCore:
+    path: ../../packages/YappingCore
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Yapping-macOS:
+    type: application
+    platform: macOS
+    sources: [Shared]
+    dependencies:
+      - package: YappingCore
+    entitlements:
+      path: macOS/Yapping.entitlements
+      properties:
+        # Direct distribution (no App Store): sandbox off so a future
+        # auto-paste/global-hotkey feature can post events, matching the
+        # Muesli/OpenWispher trade-off.
+        com.apple.security.app-sandbox: false
+        com.apple.security.device.audio-input: true
+    info:
+      path: macOS/Info.plist
+      properties:
+        CFBundleDisplayName: Yapping
+        NSMicrophoneUsageDescription: Yapping records your voice to transcribe it into text.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: works.yapping.mac
+        CODE_SIGN_IDENTITY: "-"
+
+  Yapping-iOS:
+    type: application
+    platform: iOS
+    sources: [Shared]
+    dependencies:
+      - package: YappingCore
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: Yapping
+        NSMicrophoneUsageDescription: Yapping records your voice to transcribe it into text.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: works.yapping.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+schemes:
+  Yapping-macOS:
+    build:
+      targets: { Yapping-macOS: all }
+  Yapping-iOS:
+    build:
+      targets: { Yapping-iOS: all }

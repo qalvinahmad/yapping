@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import {
+  IOSOutputFormat,
   RecordingPresets,
   requestRecordingPermissionsAsync,
   useAudioRecorder,
+  type RecordingOptions,
 } from "expo-audio";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -30,9 +32,23 @@ import {
   type ProviderChoice,
   type Settings,
 } from "./src/settings";
-import { missingKey, transcribeUri } from "./src/transcribe";
+import { localUnavailableReason, missingKey, transcribeUri } from "./src/transcribe";
 
 type Phase = "idle" | "recording" | "processing";
+
+/** whisper.rn consumes WAV; expo-audio can record LINEARPCM wav on iOS. */
+const WAV_OVERRIDES: Partial<RecordingOptions> = {
+  extension: ".wav",
+  sampleRate: 16000,
+  numberOfChannels: 1,
+  ios: {
+    ...RecordingPresets.HIGH_QUALITY!.ios,
+    outputFormat: IOSOutputFormat.LINEARPCM,
+    linearPCMBitDepth: 16,
+    linearPCMIsFloat: false,
+    linearPCMIsBigEndian: false,
+  },
+};
 
 const ACCENT = "#5A5FCF";
 const INK = "#24252D";
@@ -74,7 +90,9 @@ export default function App() {
       setError("Microphone permission denied");
       return;
     }
-    await recorder.prepareToRecordAsync();
+    await recorder.prepareToRecordAsync(
+      settings.provider === "local" ? WAV_OVERRIDES : undefined,
+    );
     recorder.record();
     setPhase("recording");
     setStatus("Recording — tap to finish");
@@ -87,7 +105,7 @@ export default function App() {
       await recorder.stop();
       const uri = recorder.uri;
       if (!uri) throw new Error("No recording produced");
-      const text = await transcribeUri(uri, settings);
+      const text = await transcribeUri(uri, settings, setStatus);
       setResult(text);
       await Clipboard.setStringAsync(text);
       setStatus("Copied to clipboard");
@@ -116,6 +134,7 @@ export default function App() {
   };
 
   const keyMissing = missingKey(settings);
+  const localReason = localUnavailableReason(settings);
 
   return (
     <View style={styles.container}>
@@ -135,17 +154,19 @@ export default function App() {
           style={[
             styles.recordButton,
             phase === "recording" && styles.recording,
-            (phase === "processing" || keyMissing) && styles.disabled,
+            (phase === "processing" || keyMissing || localReason !== null) &&
+              styles.disabled,
           ]}
-          disabled={phase === "processing" || keyMissing}
+          disabled={phase === "processing" || keyMissing || localReason !== null}
           onPress={phase === "recording" ? stopAndTranscribe : start}
         >
           <View style={phase === "recording" ? styles.stopShape : styles.micShape} />
         </Pressable>
         <Text style={styles.statusText}>
-          {keyMissing
-            ? `Add a ${PROVIDER_LABELS[settings.provider]} key in Settings`
-            : status}
+          {localReason ??
+            (keyMissing
+              ? `Add a ${PROVIDER_LABELS[settings.provider]} key in Settings`
+              : status)}
         </Text>
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {result ? (

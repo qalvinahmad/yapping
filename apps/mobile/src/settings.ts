@@ -1,12 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 
 /**
- * Settings persisted in AsyncStorage. BYOK: keys stay on this device only
- * and are sent exclusively to the provider the user selected.
- * TODO(v0.2): move keys to expo-secure-store.
+ * Non-secret settings live in AsyncStorage; API keys live in expo-secure-store
+ * (iOS Keychain / Android Keystore-backed). BYOK: keys stay on this device
+ * only and are sent exclusively to the provider the user selected.
  */
 
 export type ProviderChoice =
+  | "local"
   | "groq"
   | "openai"
   | "deepgram"
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const PROVIDER_LABELS: Record<ProviderChoice, string> = {
+  local: "Local (on-device, iOS dev build)",
   groq: "Groq (Whisper)",
   openai: "OpenAI",
   deepgram: "Deepgram",
@@ -53,18 +56,71 @@ export interface HistoryItem {
 const SETTINGS_KEY = "yapping.settings.v1";
 const HISTORY_KEY = "yapping.history.v1";
 
-export async function loadSettings(): Promise<Settings> {
+const SECURE_KEYS: Record<string, keyof Settings> = {
+  "yapping.key.groq": "groqApiKey",
+  "yapping.key.openai": "openaiApiKey",
+  "yapping.key.deepgram": "deepgramApiKey",
+  "yapping.key.elevenlabs": "elevenlabsApiKey",
+  "yapping.key.openrouter": "openrouterApiKey",
+};
+
+async function readSecure(key: string): Promise<string> {
   try {
-    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    return (await SecureStore.getItemAsync(key)) ?? "";
   } catch {
-    return DEFAULT_SETTINGS;
+    return "";
   }
 }
 
+async function writeSecure(key: string, value: string): Promise<void> {
+  try {
+    if (value) {
+      await SecureStore.setItemAsync(key, value);
+    } else {
+      await SecureStore.deleteItemAsync(key);
+    }
+  } catch {
+    // Keep the in-memory value usable even when persistence fails.
+  }
+}
+
+export async function loadSettings(): Promise<Settings> {
+  let json: Partial<Settings> = {};
+  try {
+    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
+    if (raw) json = JSON.parse(raw) as Partial<Settings>;
+  } catch {
+    // fall through to defaults
+  }
+
+  // One-time migration: v0.1 stored keys inside the AsyncStorage JSON.
+  let migrated = false;
+  for (const [secureKey, field] of Object.entries(SECURE_KEYS)) {
+    const legacy = json[field];
+    if (typeof legacy === "string" && legacy.length > 0) {
+      await writeSecure(secureKey, legacy);
+      migrated = true;
+    }
+    delete json[field];
+  }
+  if (migrated) {
+    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(json));
+  }
+
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...json };
+  for (const [secureKey, field] of Object.entries(SECURE_KEYS)) {
+    (settings[field] as string) = await readSecure(secureKey);
+  }
+  return settings;
+}
+
 export async function saveSettings(settings: Settings): Promise<void> {
-  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  for (const [secureKey, field] of Object.entries(SECURE_KEYS)) {
+    await writeSecure(secureKey, settings[field] as string);
+  }
+  const { groqApiKey, openaiApiKey, deepgramApiKey, elevenlabsApiKey, openrouterApiKey, ...rest } =
+    settings;
+  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(rest));
 }
 
 export async function loadHistory(): Promise<HistoryItem[]> {

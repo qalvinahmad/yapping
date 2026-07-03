@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yapping_core/yapping_core.dart';
 
-/// Provider choices shown in Settings. `localServer` is the portable local-AI
-/// path on desktop (whisper.cpp / faster-whisper); see docs/local-ai.md.
+import 'secure_keys.dart';
+
+/// Provider choices shown in Settings. `local` runs whisper.cpp on-device via
+/// FFI (all platforms); `localServer` targets an external OpenAI-compatible
+/// server. See docs/local-ai.md.
 enum ProviderChoice {
+  local('Local (on-device Whisper)'),
   groq('Groq (Whisper)'),
   openai('OpenAI'),
   localServer('Local server (whisper.cpp)'),
@@ -15,6 +19,16 @@ enum ProviderChoice {
 
   final String label;
   const ProviderChoice(this.label);
+}
+
+/// On-device whisper.cpp model choices (ggml, downloaded on first use).
+enum LocalModelChoice {
+  tiny('Tiny (~75 MB, fastest)'),
+  base('Base (~142 MB, balanced)'),
+  small('Small (~466 MB, best quality)');
+
+  final String label;
+  const LocalModelChoice(this.label);
 }
 
 class AppSettings {
@@ -27,9 +41,19 @@ class AppSettings {
   String openrouterApiKey;
   String localServerUrl;
   bool llmCleanup;
+  LocalModelChoice localModel;
+
+  /// Desktop only: system-wide hotkey toggles recording.
+  bool hotkeyEnabled;
+
+  /// Desktop only: simulate Cmd+V / Ctrl+V into the focused app after copying.
+  bool autoPaste;
+
+  /// Serialized hotkey_manager HotKey (json), null = default Alt+Space.
+  Map<String, dynamic>? hotkeyJson;
 
   AppSettings({
-    this.provider = ProviderChoice.groq,
+    this.provider = ProviderChoice.local,
     this.language = 'auto',
     this.groqApiKey = '',
     this.openaiApiKey = '',
@@ -38,61 +62,110 @@ class AppSettings {
     this.openrouterApiKey = '',
     this.localServerUrl = 'http://127.0.0.1:8080/v1',
     this.llmCleanup = false,
+    this.localModel = LocalModelChoice.base,
+    this.hotkeyEnabled = true,
+    this.autoPaste = false,
+    this.hotkeyJson,
   });
 }
 
-/// Settings + history persistence on shared_preferences.
-/// BYOK: keys stay on this device only. TODO(v0.2): flutter_secure_storage.
+/// Non-secret settings + history on shared_preferences; API keys on the OS
+/// secure store via [SecureKeyStore] (migrated from the v0.1 JSON on load).
 class SettingsStore {
   static const _settingsKey = 'yapping.settings.v1';
   static const _historyKey = 'yapping.history.v1';
 
   final SharedPreferences _prefs;
+  final SecureKeyStore _keys;
 
-  SettingsStore(this._prefs);
+  SettingsStore(this._prefs, this._keys);
 
   static Future<SettingsStore> load() async =>
-      SettingsStore(await SharedPreferences.getInstance());
+      SettingsStore(await SharedPreferences.getInstance(), SecureKeyStore());
 
-  AppSettings readSettings() {
+  Future<AppSettings> readSettings() async {
     final raw = _prefs.getString(_settingsKey);
-    if (raw == null) return AppSettings();
-    try {
-      final json = jsonDecode(raw) as Map<String, dynamic>;
-      return AppSettings(
-        provider: ProviderChoice.values.firstWhere(
-          (p) => p.name == json['provider'],
-          orElse: () => ProviderChoice.groq,
-        ),
-        language: json['language'] as String? ?? 'auto',
-        groqApiKey: json['groqApiKey'] as String? ?? '',
-        openaiApiKey: json['openaiApiKey'] as String? ?? '',
-        deepgramApiKey: json['deepgramApiKey'] as String? ?? '',
-        elevenlabsApiKey: json['elevenlabsApiKey'] as String? ?? '',
-        openrouterApiKey: json['openrouterApiKey'] as String? ?? '',
-        localServerUrl:
-            json['localServerUrl'] as String? ?? 'http://127.0.0.1:8080/v1',
-        llmCleanup: json['llmCleanup'] as bool? ?? false,
-      );
-    } catch (_) {
-      return AppSettings();
+    Map<String, dynamic> json = {};
+    if (raw != null) {
+      try {
+        json = jsonDecode(raw) as Map<String, dynamic>;
+      } catch (_) {}
     }
+
+    // One-time migration: v0.1 stored keys inside the settings JSON.
+    final migrated = await _migrateLegacyKeys(json);
+    if (migrated) {
+      json = jsonDecode(_prefs.getString(_settingsKey) ?? '{}')
+          as Map<String, dynamic>;
+    }
+
+    return AppSettings(
+      provider: ProviderChoice.values.firstWhere(
+        (p) => p.name == json['provider'],
+        orElse: () => ProviderChoice.local,
+      ),
+      language: json['language'] as String? ?? 'auto',
+      groqApiKey: await _keys.read(SecureKeyStore.groq),
+      openaiApiKey: await _keys.read(SecureKeyStore.openai),
+      deepgramApiKey: await _keys.read(SecureKeyStore.deepgram),
+      elevenlabsApiKey: await _keys.read(SecureKeyStore.elevenlabs),
+      openrouterApiKey: await _keys.read(SecureKeyStore.openrouter),
+      localServerUrl:
+          json['localServerUrl'] as String? ?? 'http://127.0.0.1:8080/v1',
+      llmCleanup: json['llmCleanup'] as bool? ?? false,
+      localModel: LocalModelChoice.values.firstWhere(
+        (m) => m.name == json['localModel'],
+        orElse: () => LocalModelChoice.base,
+      ),
+      hotkeyEnabled: json['hotkeyEnabled'] as bool? ?? true,
+      autoPaste: json['autoPaste'] as bool? ?? false,
+      hotkeyJson: json['hotkey'] as Map<String, dynamic>?,
+    );
   }
 
-  Future<void> writeSettings(AppSettings settings) => _prefs.setString(
-        _settingsKey,
-        jsonEncode({
-          'provider': settings.provider.name,
-          'language': settings.language,
-          'groqApiKey': settings.groqApiKey,
-          'openaiApiKey': settings.openaiApiKey,
-          'deepgramApiKey': settings.deepgramApiKey,
-          'elevenlabsApiKey': settings.elevenlabsApiKey,
-          'openrouterApiKey': settings.openrouterApiKey,
-          'localServerUrl': settings.localServerUrl,
-          'llmCleanup': settings.llmCleanup,
-        }),
-      );
+  Future<bool> _migrateLegacyKeys(Map<String, dynamic> json) async {
+    const legacyFields = {
+      'groqApiKey': SecureKeyStore.groq,
+      'openaiApiKey': SecureKeyStore.openai,
+      'deepgramApiKey': SecureKeyStore.deepgram,
+      'elevenlabsApiKey': SecureKeyStore.elevenlabs,
+      'openrouterApiKey': SecureKeyStore.openrouter,
+    };
+    var found = false;
+    for (final entry in legacyFields.entries) {
+      final value = json[entry.key] as String?;
+      if (value != null && value.isNotEmpty) {
+        await _keys.write(entry.value, value);
+        found = true;
+      }
+      json.remove(entry.key);
+    }
+    if (found) {
+      await _prefs.setString(_settingsKey, jsonEncode(json));
+    }
+    return found;
+  }
+
+  Future<void> writeSettings(AppSettings settings) async {
+    await _keys.write(SecureKeyStore.groq, settings.groqApiKey);
+    await _keys.write(SecureKeyStore.openai, settings.openaiApiKey);
+    await _keys.write(SecureKeyStore.deepgram, settings.deepgramApiKey);
+    await _keys.write(SecureKeyStore.elevenlabs, settings.elevenlabsApiKey);
+    await _keys.write(SecureKeyStore.openrouter, settings.openrouterApiKey);
+    await _prefs.setString(
+      _settingsKey,
+      jsonEncode({
+        'provider': settings.provider.name,
+        'language': settings.language,
+        'localServerUrl': settings.localServerUrl,
+        'llmCleanup': settings.llmCleanup,
+        'localModel': settings.localModel.name,
+        'hotkeyEnabled': settings.hotkeyEnabled,
+        'autoPaste': settings.autoPaste,
+        if (settings.hotkeyJson != null) 'hotkey': settings.hotkeyJson,
+      }),
+    );
+  }
 
   List<HistoryEntry> readHistory() {
     final raw = _prefs.getString(_historyKey);

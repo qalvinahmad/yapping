@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'home_page.dart';
+import 'hotkey_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Clear stale system hotkeys from a previous run (hot restart, crash).
+  await HotkeyService().unregisterAll();
   runApp(const YappingApp());
 }
 

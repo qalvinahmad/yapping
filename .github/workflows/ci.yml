@@ -35,6 +35,22 @@ jobs:
       - run: dart analyze --fatal-infos
       - run: dart test
 
+  core-swift:
+    name: Swift core + Apple app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift core tests
+        working-directory: packages/YappingCore
+        run: swift build && swift test
+      - name: Generate and build macOS app
+        working-directory: apps/apple
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project Yapping.xcodeproj -scheme Yapping-macOS \
+            -configuration Debug build CODE_SIGN_IDENTITY="-" | tail -5
+
   flutter-app:
     name: Flutter analyze + test
     runs-on: ubuntu-latest

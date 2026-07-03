@@ -1,9 +1,15 @@
 import 'package:yapping_core/yapping_core.dart';
 
+import 'local_whisper.dart';
 import 'settings_store.dart';
 
-SttProvider buildProvider(AppSettings settings) {
+SttProvider buildProvider(
+  AppSettings settings, {
+  void Function(String status)? onStatus,
+}) {
   switch (settings.provider) {
+    case ProviderChoice.local:
+      return LocalWhisperStt(settings.localModel, onStatus: onStatus);
     case ProviderChoice.groq:
       return OpenAICompatibleStt(
         OpenAICompatibleConfig.groq(apiKey: settings.groqApiKey),
@@ -39,6 +45,7 @@ bool providerNeedsKey(AppSettings settings) {
       return settings.elevenlabsApiKey.isEmpty;
     case ProviderChoice.openrouter:
       return settings.openrouterApiKey.isEmpty;
+    case ProviderChoice.local:
     case ProviderChoice.localServer:
       return false;
   }
@@ -46,11 +53,15 @@ bool providerNeedsKey(AppSettings settings) {
 
 /// Transcribe a recorded WAV file, then run the shared post-processing
 /// pipeline (fillers → dictionary → optional LLM cleanup).
+///
+/// On-device transcription can take a while on first run (model download),
+/// so a longer timeout applies to the local provider.
 Future<TranscriptionResult> transcribeFile(
   String path,
-  AppSettings settings,
-) async {
-  final provider = buildProvider(settings);
+  AppSettings settings, {
+  void Function(String status)? onStatus,
+}) async {
+  final provider = buildProvider(settings, onStatus: onStatus);
   final result = await transcribeWithFallback(
     TranscriptionRequest(
       audio: AudioSource.file(
@@ -61,6 +72,9 @@ Future<TranscriptionResult> transcribeFile(
       language: settings.language,
     ),
     primary: provider,
+    timeout: settings.provider == ProviderChoice.local
+        ? const Duration(minutes: 10)
+        : defaultTimeout,
   );
 
   final llm = settings.llmCleanup && settings.openrouterApiKey.isNotEmpty

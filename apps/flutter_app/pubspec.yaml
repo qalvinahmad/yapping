@@ -39,6 +39,10 @@ dependencies:
   path_provider: ^2.1.6
   yapping_core:
     path: ../../packages/yapping_core
+  flutter_secure_storage: ^10.3.1
+  hotkey_manager: ^0.2.3
+  keypress_simulator: ^0.2.0
+  whisper_ggml: ^1.7.0
 
 dev_dependencies:
   flutter_test:
