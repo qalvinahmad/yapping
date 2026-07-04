@@ -46,6 +46,7 @@ dependencies:
   url_launcher: ^6.3.2
   sqlite3: ^2.4.0
   sqlite3_flutter_libs: ^0.5.24
+  permission_handler: ^12.0.3
 
 dev_dependencies:
   flutter_test:

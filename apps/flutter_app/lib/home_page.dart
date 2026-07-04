@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:yapping_core/yapping_core.dart';
 
@@ -38,6 +39,7 @@ class _HomePageState extends State<HomePage> {
   Phase _phase = Phase.idle;
   String _status = '';
   String? _error;
+  bool _permissionBlocked = false;
   String _result = '';
   String? _translatedResult;
   String? _searchQuery;
@@ -115,11 +117,23 @@ class _HomePageState extends State<HomePage> {
   Future<void> _start() async {
     setState(() {
       _error = null;
+      _permissionBlocked = false;
       _result = '';
       _translatedResult = null;
     });
     if (!await _recorder.hasPermission()) {
-      setState(() => _error = 'Microphone permission denied');
+      // Not every desktop platform implements permission_handler's status
+      // check (e.g. Windows/Linux) — treat "unsupported" as "not blocked".
+      bool permanentlyDenied = false;
+      try {
+        permanentlyDenied = await Permission.microphone.isPermanentlyDenied;
+      } catch (_) {}
+      setState(() {
+        _error = permanentlyDenied
+            ? 'Microphone permission denied — enable it in Settings to record.'
+            : 'Microphone permission denied';
+        _permissionBlocked = permanentlyDenied;
+      });
       return;
     }
     final dir = await getTemporaryDirectory();
@@ -370,6 +384,13 @@ class _HomePageState extends State<HomePage> {
                   _error!,
                   style: TextStyle(color: theme.colorScheme.error),
                   textAlign: TextAlign.center,
+                ),
+              ),
+            if (_permissionBlocked)
+              Center(
+                child: TextButton(
+                  onPressed: openAppSettings,
+                  child: const Text('Open Settings'),
                 ),
               ),
             if (_result.isNotEmpty) _resultCard(theme),

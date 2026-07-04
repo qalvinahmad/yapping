@@ -239,7 +239,13 @@ export default function App() {
       setPhase("recording");
       setStatus("Listening… press Esc to cancel");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        setError(
+          "Microphone access denied — click the lock icon in your browser's address bar, allow microphone access, then try again.",
+        );
+      } else {
+        setError(e instanceof Error ? e.message : String(e));
+      }
     }
   }, [settings]);
 

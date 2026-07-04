@@ -10,6 +10,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import {
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -90,6 +91,7 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState("Tap to dictate");
   const [error, setError] = useState("");
+  const [permissionBlocked, setPermissionBlocked] = useState(false);
   const [result, setResult] = useState("");
   const [translatedResult, setTranslatedResult] = useState("");
   const [showSettings, setShowSettings] = useState(false);
@@ -127,11 +129,17 @@ export default function App() {
 
   const start = async () => {
     setError("");
+    setPermissionBlocked(false);
     setResult("");
     setTranslatedResult("");
-    const { granted } = await requestRecordingPermissionsAsync();
+    const { granted, canAskAgain } = await requestRecordingPermissionsAsync();
     if (!granted) {
-      setError("Microphone permission denied");
+      setError(
+        canAskAgain
+          ? "Microphone permission denied"
+          : "Microphone permission denied — enable it in Settings to record.",
+      );
+      setPermissionBlocked(!canAskAgain);
       return;
     }
     await recorder.prepareToRecordAsync(
@@ -292,6 +300,11 @@ export default function App() {
                 : status)}
           </Text>
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {permissionBlocked ? (
+            <Pressable style={styles.ghostButton} onPress={() => Linking.openSettings()}>
+              <Text style={styles.ghostButtonText}>Open Settings</Text>
+            </Pressable>
+          ) : null}
           {result ? (
             <View style={styles.card}>
               <Text style={styles.resultText}>{translatedResult || result}</Text>

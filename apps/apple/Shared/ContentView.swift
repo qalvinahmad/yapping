@@ -19,6 +19,10 @@ struct ContentView: View {
                         .foregroundStyle(.red)
                         .multilineTextAlignment(.center)
                 }
+                if model.permissionBlocked {
+                    Button("Open Settings", action: model.openSystemSettings)
+                        .buttonStyle(.bordered)
+                }
                 if !model.result.isEmpty {
                     resultCard
                 }

@@ -25,6 +25,9 @@ final class AppModel: ObservableObject {
     @Published var related: [String: [RelatedDisplay]] = [:]
     @Published var searchQuery: String?
     @Published var summaryText: String?
+    /// True once mic access has been denied — Apple platforms never
+    /// re-prompt after that, so the only way forward is System Settings.
+    @Published var permissionBlocked = false
 
     private let store = SettingsStore()
     private let memoryStore = MemoryStore()
@@ -212,10 +215,12 @@ final class AppModel: ObservableObject {
 
     private func start() async {
         errorMessage = nil
+        permissionBlocked = false
         result = ""
         translatedResult = nil
         guard await recorder.requestPermission() else {
-            errorMessage = "Microphone permission denied"
+            errorMessage = "Microphone permission denied — enable it in Settings to record."
+            permissionBlocked = true
             return
         }
         do {
@@ -301,6 +306,22 @@ final class AppModel: ObservableObject {
             status = ""
         }
         phase = .idle
+    }
+
+    /// Deep-links to this app's microphone privacy settings — the only way
+    /// to recover from a denied mic prompt on Apple platforms.
+    func openSystemSettings() {
+        #if os(macOS)
+            if let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+            {
+                NSWorkspace.shared.open(url)
+            }
+        #else
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        #endif
     }
 
     func copyToClipboard(_ text: String) {
