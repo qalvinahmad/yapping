@@ -21,6 +21,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late bool _llmCleanup;
   late bool _captureEnabled;
   late bool _memoryEnabled;
+  late bool _translateEnabled;
+  late TranslateLanguage _translateTargetLanguage;
   late LocalModelChoice _localModel;
   late bool _hotkeyEnabled;
   late bool _autoPaste;
@@ -55,6 +57,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _llmCleanup = s.llmCleanup;
     _captureEnabled = s.captureEnabled;
     _memoryEnabled = s.memoryEnabled;
+    _translateEnabled = s.translateEnabled;
+    _translateTargetLanguage = s.translateTargetLanguage;
     _localModel = s.localModel;
     _hotkeyEnabled = s.hotkeyEnabled;
     _autoPaste = s.autoPaste;
@@ -101,6 +105,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
       llmCleanup: _llmCleanup,
       captureEnabled: _captureEnabled,
       memoryEnabled: _memoryEnabled,
+      translateEnabled: _translateEnabled,
+      translateTargetLanguage: _translateTargetLanguage,
       llmBaseUrl: _llmBaseUrl.text.trim(),
       localModel: _localModel,
       hotkeyEnabled: _hotkeyEnabled,
@@ -208,7 +214,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   hint: 'http://127.0.0.1:8080/v1', obscure: false),
             if (_provider == ProviderChoice.openrouter ||
                 _llmCleanup ||
-                _captureEnabled)
+                _captureEnabled ||
+                _translateEnabled)
               _keyField(_openrouterKey, 'OpenRouter API key', hint: 'sk-or-…'),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -225,13 +232,35 @@ class _SettingsSheetState extends State<SettingsSheet> {
               value: _captureEnabled,
               onChanged: (value) => setState(() => _captureEnabled = value),
             ),
-            if (_llmCleanup || _captureEnabled)
+            if (_llmCleanup || _captureEnabled || _translateEnabled)
               _keyField(
                 _llmBaseUrl,
                 'LLM endpoint (optional, e.g. Ollama)',
                 hint: 'http://localhost:11434/v1 — empty = OpenRouter',
                 obscure: false,
               ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Instant Translation'),
+              subtitle: const Text('Show the result translated into another language'),
+              value: _translateEnabled,
+              onChanged: (value) => setState(() => _translateEnabled = value),
+            ),
+            if (_translateEnabled) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<TranslateLanguage>(
+                initialValue: _translateTargetLanguage,
+                decoration: const InputDecoration(
+                  labelText: 'Translate to',
+                  border: OutlineInputBorder(),
+                ),
+                items: TranslateLanguage.values
+                    .map((l) => DropdownMenuItem(value: l, child: Text(l.label)))
+                    .toList(),
+                onChanged: (value) => setState(
+                    () => _translateTargetLanguage = value ?? _translateTargetLanguage),
+              ),
+            ],
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Memory Engine'),

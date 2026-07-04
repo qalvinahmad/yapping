@@ -39,6 +39,13 @@
 
 ## v0.4 — parity essentials
 
+- [x] **Translation UI (shipped)** — `translateEnabled` + `translateTargetLanguage`
+      setting in all four apps; runs `OpenRouterClient.translate()` (already
+      shipped in v0.3) after cleanup and independently of Capture (Inbox items
+      always keep the speaker's original language); result card shows the
+      translation as the primary text with "Original: …" below it, and the
+      translated text — not the raw transcript — is what gets copied/pasted.
+      No core changes needed, purely app-layer wiring.
 - [ ] Personal dictionary UI in all apps (cores already implement the engine)
 - [ ] Press-and-hold vs toggle recording modes everywhere
 - [ ] Provider fallback UI (orchestrators are done; expose secondary picker)
@@ -47,7 +54,6 @@
       to unblock whisper.rn on Android
 - [ ] Swift app: WhisperKit on-device ASR adapter (iOS + macOS)
 - [ ] Voice commands routed from capture kinds ("cari catatan…" → search)
-- [ ] Translation UI (cores already ship `translate()`)
 
 ## v0.5 — Memory & Action Engine (the second-brain layer, shipped)
 

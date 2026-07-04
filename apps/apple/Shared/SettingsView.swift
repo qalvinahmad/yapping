@@ -46,7 +46,7 @@ struct SettingsView: View {
                     EmptyView()
                 }
                 if settings.provider == .openrouter || settings.llmCleanup
-                    || settings.captureEnabled
+                    || settings.captureEnabled || settings.translateEnabled
                 {
                     SecureField("OpenRouter API key (sk-or-…)", text: $settings.openrouterApiKey)
                 }
@@ -54,10 +54,22 @@ struct SettingsView: View {
                 Toggle("LLM cleanup after transcription", isOn: $settings.llmCleanup)
                 Toggle("AI Capture — tasks & ideas → Inbox", isOn: $settings.captureEnabled)
 
-                if settings.llmCleanup || settings.captureEnabled {
+                if settings.llmCleanup || settings.captureEnabled || settings.translateEnabled {
                     TextField(
                         "LLM endpoint (optional, e.g. Ollama; empty = OpenRouter)",
                         text: $settings.llmBaseURL)
+                }
+
+                Toggle(
+                    "Instant Translation — show the result translated into another language",
+                    isOn: $settings.translateEnabled)
+
+                if settings.translateEnabled {
+                    Picker("Translate to", selection: $settings.translateTargetLanguage) {
+                        ForEach(TranslateLanguage.allCases) { lang in
+                            Text(lang.rawValue).tag(lang)
+                        }
+                    }
                 }
 
                 Toggle(

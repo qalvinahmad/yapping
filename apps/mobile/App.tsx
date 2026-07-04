@@ -40,6 +40,7 @@ import {
   PROVIDER_LABELS,
   saveHistory,
   saveSettings,
+  TRANSLATE_LANGUAGES,
   type HistoryItem,
   type ProviderChoice,
   type Settings,
@@ -90,6 +91,7 @@ export default function App() {
   const [status, setStatus] = useState("Tap to dictate");
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
+  const [translatedResult, setTranslatedResult] = useState("");
   const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export default function App() {
   const start = async () => {
     setError("");
     setResult("");
+    setTranslatedResult("");
     const { granted } = await requestRecordingPermissionsAsync();
     if (!granted) {
       setError("Microphone permission denied");
@@ -146,7 +149,9 @@ export default function App() {
       if (!uri) throw new Error("No recording produced");
       const outcome = await transcribeUri(uri, settings, setStatus);
       setResult(outcome.text);
-      await Clipboard.setStringAsync(outcome.text);
+      setTranslatedResult(outcome.translatedText ?? "");
+      // Instant Translation: the translated text is the useful paste target.
+      await Clipboard.setStringAsync(outcome.translatedText ?? outcome.text);
       const next = [
         {
           id: `${Date.now()}`,
@@ -238,10 +243,13 @@ export default function App() {
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
           {result ? (
             <View style={styles.card}>
-              <Text style={styles.resultText}>{result}</Text>
+              <Text style={styles.resultText}>{translatedResult || result}</Text>
+              {translatedResult ? (
+                <Text style={styles.translationOriginal}>Original: {result}</Text>
+              ) : null}
               <Pressable
                 style={styles.ghostButton}
-                onPress={() => Clipboard.setStringAsync(result)}
+                onPress={() => Clipboard.setStringAsync(translatedResult || result)}
               >
                 <Text style={styles.ghostButtonText}>Copy</Text>
               </Pressable>
@@ -439,7 +447,8 @@ export default function App() {
               )}
               {(settings.provider === "openrouter" ||
                 settings.llmCleanup ||
-                settings.captureEnabled) && (
+                settings.captureEnabled ||
+                settings.translateEnabled) && (
                 <KeyField
                   label="OpenRouter API key"
                   value={settings.openrouterApiKey}
@@ -463,7 +472,7 @@ export default function App() {
                 />
               </View>
 
-              {(settings.llmCleanup || settings.captureEnabled) && (
+              {(settings.llmCleanup || settings.captureEnabled || settings.translateEnabled) && (
                 <View>
                   <Text style={styles.fieldLabel}>
                     LLM endpoint (optional, e.g. Ollama — empty = OpenRouter)
@@ -476,6 +485,43 @@ export default function App() {
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
+                </View>
+              )}
+
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Instant Translation</Text>
+                <Switch
+                  value={settings.translateEnabled}
+                  onValueChange={(translateEnabled) => updateSettings({ translateEnabled })}
+                />
+              </View>
+
+              {settings.translateEnabled && (
+                <View>
+                  <Text style={styles.fieldLabel}>Translate to</Text>
+                  <View style={styles.providerRow}>
+                    {TRANSLATE_LANGUAGES.map((lang) => (
+                      <Pressable
+                        key={lang}
+                        style={[
+                          styles.providerChip,
+                          settings.translateTargetLanguage === lang &&
+                            styles.providerChipActive,
+                        ]}
+                        onPress={() => updateSettings({ translateTargetLanguage: lang })}
+                      >
+                        <Text
+                          style={[
+                            styles.providerChipText,
+                            settings.translateTargetLanguage === lang &&
+                              styles.providerChipTextActive,
+                          ]}
+                        >
+                          {lang}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
               )}
 
@@ -636,6 +682,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   resultText: { color: INK, fontSize: 14, lineHeight: 20 },
+  translationOriginal: { color: INK_SOFT, fontSize: 12, fontStyle: "italic" },
   ghostButton: {
     backgroundColor: "#ECEDFB",
     borderRadius: 10,

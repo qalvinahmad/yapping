@@ -19,6 +19,7 @@ final class AppModel: ObservableObject {
     @Published var status = ""
     @Published var errorMessage: String?
     @Published var result = ""
+    @Published var translatedResult: String?
     @Published var history: [HistoryEntry]
     @Published var inbox: [InboxEntry]
     @Published var related: [String: [RelatedDisplay]] = [:]
@@ -165,6 +166,7 @@ final class AppModel: ObservableObject {
     private func start() async {
         errorMessage = nil
         result = ""
+        translatedResult = nil
         guard await recorder.requestPermission() else {
             errorMessage = "Microphone permission denied"
             return
@@ -223,8 +225,18 @@ final class AppModel: ObservableObject {
                 related = Self.computeRelated(memoryStore, inbox)
             }
 
-            copyToClipboard(text)
+            // Instant Translation: best-effort — a failed call just omits translatedResult.
+            var translated: String?
+            if settings.translateEnabled, let llm {
+                status = "Translating to \(settings.translateTargetLanguage.rawValue)…"
+                translated = try? await llm.translate(
+                    text, to: settings.translateTargetLanguage.rawValue)
+            }
+
+            // Instant Translation: the translated text is the useful paste target.
+            copyToClipboard(translated ?? text)
             result = text
+            translatedResult = translated
             status = captured.isEmpty
                 ? "Copied to clipboard"
                 : "Copied — \(captured.count) item(s) captured to Inbox"

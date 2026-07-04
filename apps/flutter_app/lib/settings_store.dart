@@ -31,6 +31,23 @@ enum LocalModelChoice {
   const LocalModelChoice(this.label);
 }
 
+/// Target languages for Instant Translation. No "auto" — a translation needs
+/// a specific target. Values are human-readable names, substituted directly
+/// into the translate prompt.
+enum TranslateLanguage {
+  english('English'),
+  indonesian('Indonesian'),
+  japanese('Japanese'),
+  korean('Korean'),
+  chinese('Chinese'),
+  spanish('Spanish'),
+  french('French'),
+  german('German');
+
+  final String label;
+  const TranslateLanguage(this.label);
+}
+
 class AppSettings {
   ProviderChoice provider;
   String language;
@@ -59,6 +76,10 @@ class AppSettings {
   /// Memory Engine: embed captured items and auto-link related ones.
   bool memoryEnabled;
 
+  /// Instant Translation: translate the cleaned result into [translateTargetLanguage].
+  bool translateEnabled;
+  TranslateLanguage translateTargetLanguage;
+
   /// Serialized hotkey_manager HotKey (json), null = default Alt+Space.
   Map<String, dynamic>? hotkeyJson;
 
@@ -76,6 +97,8 @@ class AppSettings {
     this.captureEnabled = false,
     this.llmBaseUrl = '',
     this.memoryEnabled = false,
+    this.translateEnabled = false,
+    this.translateTargetLanguage = TranslateLanguage.english,
     this.hotkeyEnabled = true,
     this.autoPaste = false,
     this.hotkeyJson,
@@ -133,6 +156,11 @@ class SettingsStore {
       captureEnabled: json['captureEnabled'] as bool? ?? false,
       llmBaseUrl: json['llmBaseUrl'] as String? ?? '',
       memoryEnabled: json['memoryEnabled'] as bool? ?? false,
+      translateEnabled: json['translateEnabled'] as bool? ?? false,
+      translateTargetLanguage: TranslateLanguage.values.firstWhere(
+        (l) => l.name == json['translateTargetLanguage'],
+        orElse: () => TranslateLanguage.english,
+      ),
       hotkeyEnabled: json['hotkeyEnabled'] as bool? ?? true,
       autoPaste: json['autoPaste'] as bool? ?? false,
       hotkeyJson: json['hotkey'] as Map<String, dynamic>?,
@@ -179,6 +207,8 @@ class SettingsStore {
         'captureEnabled': settings.captureEnabled,
         'llmBaseUrl': settings.llmBaseUrl,
         'memoryEnabled': settings.memoryEnabled,
+        'translateEnabled': settings.translateEnabled,
+        'translateTargetLanguage': settings.translateTargetLanguage.name,
         'hotkeyEnabled': settings.hotkeyEnabled,
         'autoPaste': settings.autoPaste,
         if (settings.hotkeyJson != null) 'hotkey': settings.hotkeyJson,

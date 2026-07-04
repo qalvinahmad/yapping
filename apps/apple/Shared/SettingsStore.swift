@@ -1,6 +1,22 @@
 import Foundation
 import YappingCore
 
+/// Target languages for Instant Translation. No "auto" — a translation needs
+/// a specific target. Raw values are human-readable names, substituted
+/// directly into the translate prompt.
+enum TranslateLanguage: String, CaseIterable, Identifiable {
+    case english = "English"
+    case indonesian = "Indonesian"
+    case japanese = "Japanese"
+    case korean = "Korean"
+    case chinese = "Chinese"
+    case spanish = "Spanish"
+    case french = "French"
+    case german = "German"
+
+    var id: String { rawValue }
+}
+
 enum ProviderChoice: String, CaseIterable, Identifiable {
     case groq
     case openai
@@ -40,6 +56,9 @@ struct AppSettings {
     var llmBaseURL = ""
     /// Memory Engine: embed captured items and auto-link related ones.
     var memoryEnabled = false
+    /// Instant Translation: translate the cleaned result into [translateTargetLanguage].
+    var translateEnabled = false
+    var translateTargetLanguage: TranslateLanguage = .english
 }
 
 /// Non-secret settings + history in UserDefaults; keys in the Keychain.
@@ -65,6 +84,12 @@ struct SettingsStore {
             settings.captureEnabled = json["captureEnabled"] as? Bool ?? false
             settings.llmBaseURL = json["llmBaseUrl"] as? String ?? ""
             settings.memoryEnabled = json["memoryEnabled"] as? Bool ?? false
+            settings.translateEnabled = json["translateEnabled"] as? Bool ?? false
+            if let raw = json["translateTargetLanguage"] as? String,
+                let lang = TranslateLanguage(rawValue: raw)
+            {
+                settings.translateTargetLanguage = lang
+            }
         }
         settings.groqApiKey = keychain.read(KeychainStore.groq)
         settings.openaiApiKey = keychain.read(KeychainStore.openai)
@@ -89,6 +114,8 @@ struct SettingsStore {
                 "captureEnabled": settings.captureEnabled,
                 "llmBaseUrl": settings.llmBaseURL,
                 "memoryEnabled": settings.memoryEnabled,
+                "translateEnabled": settings.translateEnabled,
+                "translateTargetLanguage": settings.translateTargetLanguage.rawValue,
             ] as [String: Any],
             forKey: Self.settingsKey)
     }

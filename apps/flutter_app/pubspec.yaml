@@ -58,6 +58,14 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
+# path_provider_foundation 2.6.0 re-released as a native-assets/objective_c
+# FFI implementation, which this Flutter SDK's build pipeline can't embed
+# (fails with "NativeAssetsManifest.json references objective_c, which was
+# not found"). Pin to 2.5.1 — the plugin team's own stable fallback release
+# ("Reverts to plugin-based implementation while FFI issues are investigated").
+dependency_overrides:
+  path_provider_foundation: 2.5.1
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

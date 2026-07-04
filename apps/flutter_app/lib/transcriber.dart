@@ -80,11 +80,15 @@ class TranscribeOutcome {
   /// Structured intents from the Capture Engine (empty when capture is off).
   final List<CapturedItem> captured;
 
+  /// Instant Translation output (null when translation is off or fails).
+  final String? translatedText;
+
   const TranscribeOutcome({
     required this.text,
     required this.providerId,
     required this.model,
     required this.captured,
+    this.translatedText,
   });
 }
 
@@ -121,6 +125,8 @@ Future<TranscribeOutcome> transcribeFile(
   );
 
   // Capture Engine: transcript → structured intents for the AI Inbox.
+  // Runs on the original-language text — translation (below) never affects
+  // what gets captured, so Inbox items keep the speaker's language.
   var captured = const <CapturedItem>[];
   if (settings.captureEnabled && llm != null) {
     onStatus?.call('Extracting tasks & ideas…');
@@ -131,10 +137,23 @@ Future<TranscribeOutcome> transcribeFile(
     }
   }
 
+  // Instant Translation: best-effort — a failed call just omits translatedText.
+  String? translatedText;
+  if (settings.translateEnabled && llm != null) {
+    onStatus?.call('Translating to ${settings.translateTargetLanguage.label}…');
+    try {
+      translatedText =
+          await llm.translate(cleaned, settings.translateTargetLanguage.label);
+    } catch (_) {
+      // Fall back to showing only the original text.
+    }
+  }
+
   return TranscribeOutcome(
     text: cleaned,
     providerId: result.providerId,
     model: result.model,
     captured: captured,
+    translatedText: translatedText,
   );
 }

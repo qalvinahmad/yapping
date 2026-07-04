@@ -28,7 +28,23 @@ export interface Settings {
   llmBaseUrl: string;
   /** Memory Engine: embed captured items and auto-link related ones. */
   memoryEnabled: boolean;
+  /** Instant Translation: translate the cleaned result into targetLanguage. */
+  translateEnabled: boolean;
+  /** Human-readable language name — substituted into the translate prompt directly. */
+  translateTargetLanguage: string;
 }
+
+/** Target languages for Instant Translation. No "auto" — a translation needs a specific target. */
+export const TRANSLATE_LANGUAGES = [
+  "English",
+  "Indonesian",
+  "Japanese",
+  "Korean",
+  "Chinese",
+  "Spanish",
+  "French",
+  "German",
+] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: "local-browser",
@@ -43,6 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   captureEnabled: false,
   llmBaseUrl: "",
   memoryEnabled: false,
+  translateEnabled: false,
+  translateTargetLanguage: "English",
 };
 
 const STORAGE_KEY = "yapping.settings.v1";

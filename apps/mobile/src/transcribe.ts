@@ -86,6 +86,8 @@ export interface TranscribeOutcome {
   text: string;
   /** Structured intents from the Capture Engine (empty when capture is off). */
   captured: CapturedItem[];
+  /** Instant Translation output (undefined when translation is off or fails). */
+  translatedText?: string;
 }
 
 /**
@@ -128,6 +130,8 @@ export async function transcribeUri(
   text = await postProcess(text, { llm: settings.llmCleanup ? llm : undefined });
 
   // Capture Engine: transcript → structured intents for the AI Inbox.
+  // Runs on the original-language text — translation (below) never affects
+  // what gets captured, so Inbox items keep the speaker's language.
   let captured: CapturedItem[] = [];
   if (settings.captureEnabled && llm) {
     onStatus?.("Extracting tasks & ideas…");
@@ -138,5 +142,16 @@ export async function transcribeUri(
     }
   }
 
-  return { text, captured };
+  // Instant Translation: best-effort — a failed call just omits translatedText.
+  let translatedText: string | undefined;
+  if (settings.translateEnabled && llm) {
+    onStatus?.(`Translating to ${settings.translateTargetLanguage}…`);
+    try {
+      translatedText = await llm.translate(text, settings.translateTargetLanguage);
+    } catch {
+      // Fall back to showing only the original text.
+    }
+  }
+
+  return { text, captured, translatedText };
 }

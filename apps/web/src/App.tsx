@@ -31,6 +31,7 @@ import { addCapturedItems } from "./memoryEngine.js";
 import {
   DEFAULT_SETTINGS,
   PROVIDER_LABELS,
+  TRANSLATE_LANGUAGES,
   loadSettings,
   saveSettings,
   type ProviderChoice,
@@ -63,6 +64,7 @@ export default function App() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
+  const [translatedResult, setTranslatedResult] = useState("");
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [related, setRelated] = useState<Record<string, RelatedDisplay[]>>({});
@@ -119,6 +121,7 @@ export default function App() {
   const startRecording = useCallback(async () => {
     setError("");
     setResult("");
+    setTranslatedResult("");
     cancelledRef.current = false;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -142,6 +145,7 @@ export default function App() {
         try {
           const outcome = await transcribeBlob(blob, mimeType, settings, setStatus);
           setResult(outcome.text);
+          setTranslatedResult(outcome.translatedText ?? "");
           pushHistory(outcome.text, outcome.providerLabel);
           if (outcome.captured.length > 0) {
             if (settings.memoryEnabled) setStatus("Linking related items…");
@@ -149,7 +153,8 @@ export default function App() {
             setInbox((prev) => [...saved, ...prev]);
           }
           try {
-            await navigator.clipboard.writeText(outcome.text);
+            // Instant Translation: the translated text is the useful paste target.
+            await navigator.clipboard.writeText(outcome.translatedText ?? outcome.text);
             setStatus(
               outcome.captured.length > 0
                 ? `Copied — ${outcome.captured.length} item(s) captured to Inbox`
@@ -192,7 +197,7 @@ export default function App() {
   }, [phase, stopRecording]);
 
   const copyResult = async () => {
-    await navigator.clipboard.writeText(result);
+    await navigator.clipboard.writeText(translatedResult || result);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -328,7 +333,10 @@ export default function App() {
               />
             </label>
           )}
-          {(settings.provider === "openrouter" || settings.llmCleanup) && (
+          {(settings.provider === "openrouter" ||
+            settings.llmCleanup ||
+            settings.captureEnabled ||
+            settings.translateEnabled) && (
             <label>
               OpenRouter API key
               <input
@@ -358,7 +366,7 @@ export default function App() {
             AI Capture — extract tasks, ideas &amp; notes into the Inbox
           </label>
 
-          {(settings.llmCleanup || settings.captureEnabled) && (
+          {(settings.llmCleanup || settings.captureEnabled || settings.translateEnabled) && (
             <label>
               LLM endpoint (optional — e.g. Ollama http://localhost:11434/v1; empty = OpenRouter)
               <input
@@ -367,6 +375,31 @@ export default function App() {
                 onChange={(e) => updateSettings({ llmBaseUrl: e.target.value })}
                 placeholder="http://localhost:11434/v1"
               />
+            </label>
+          )}
+
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={settings.translateEnabled}
+              onChange={(e) => updateSettings({ translateEnabled: e.target.checked })}
+            />
+            Instant Translation — show the result translated into another language
+          </label>
+
+          {settings.translateEnabled && (
+            <label>
+              Translate to
+              <select
+                value={settings.translateTargetLanguage}
+                onChange={(e) => updateSettings({ translateTargetLanguage: e.target.value })}
+              >
+                {TRANSLATE_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
 
@@ -425,7 +458,10 @@ export default function App() {
 
         {result && (
           <section className="card result">
-            <p>{result}</p>
+            <p>{translatedResult || result}</p>
+            {translatedResult && (
+              <p className="translation-original">Original: {result}</p>
+            )}
             <button className="ghost-button" onClick={copyResult} aria-label="Copy">
               {copied ? <CheckIcon /> : <CopyIcon />}
               <span>{copied ? "Copied" : "Copy"}</span>

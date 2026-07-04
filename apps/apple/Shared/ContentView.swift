@@ -94,10 +94,17 @@ struct ContentView: View {
     }
 
     private var resultCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(model.result).textSelection(.enabled)
+        let displayText = model.translatedResult ?? model.result
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(displayText).textSelection(.enabled)
+            if let translated = model.translatedResult, !translated.isEmpty {
+                Text("Original: \(model.result)")
+                    .font(.footnote)
+                    .italic()
+                    .foregroundStyle(.secondary)
+            }
             Button {
-                model.copyToClipboard(model.result)
+                model.copyToClipboard(displayText)
             } label: {
                 Label("Copy", systemImage: "doc.on.doc")
             }

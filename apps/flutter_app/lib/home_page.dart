@@ -39,6 +39,7 @@ class _HomePageState extends State<HomePage> {
   String _status = '';
   String? _error;
   String _result = '';
+  String? _translatedResult;
 
   @override
   void initState() {
@@ -102,6 +103,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _error = null;
       _result = '';
+      _translatedResult = null;
     });
     if (!await _recorder.hasPermission()) {
       setState(() => _error = 'Microphone permission denied');
@@ -177,7 +179,9 @@ class _HomePageState extends State<HomePage> {
         related = _computeRelated(memoryStore, inbox);
       }
 
-      await Clipboard.setData(ClipboardData(text: result.text));
+      // Instant Translation: the translated text is the useful paste target.
+      final clipboardText = result.translatedText ?? result.text;
+      await Clipboard.setData(ClipboardData(text: clipboardText));
       var status = 'Copied to clipboard';
       if (result.captured.isNotEmpty) {
         status = 'Copied — ${result.captured.length} item(s) captured to Inbox';
@@ -188,6 +192,7 @@ class _HomePageState extends State<HomePage> {
       }
       setState(() {
         _result = result.text;
+        _translatedResult = result.translatedText;
         _history = history;
         _inbox = inbox;
         _related = related;
@@ -385,6 +390,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _resultCard(ThemeData theme) {
+    final displayText = _translatedResult ?? _result;
     return Card(
       margin: const EdgeInsets.only(top: 20),
       child: Padding(
@@ -392,11 +398,22 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_result),
+            Text(displayText),
+            if (_translatedResult != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Original: $_result',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
             const SizedBox(height: 10),
             FilledButton.tonalIcon(
               onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: _result));
+                await Clipboard.setData(ClipboardData(text: displayText));
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Copied')),
