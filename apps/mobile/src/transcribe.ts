@@ -2,6 +2,7 @@ import {
   DeepgramStt,
   ElevenLabsStt,
   extractIntents,
+  matchVoiceCommand,
   OPENAI_COMPATIBLE_PRESETS,
   OpenAICompatibleStt,
   OpenRouterClient,
@@ -9,6 +10,7 @@ import {
   transcribeWithFallback,
   type CapturedItem,
   type SttProvider,
+  type VoiceCommand,
 } from "@yapping/core";
 
 import { localWhisperUnavailableReason, transcribeLocally } from "./localWhisper";
@@ -88,6 +90,12 @@ export interface TranscribeOutcome {
   captured: CapturedItem[];
   /** Instant Translation output (undefined when translation is off or fails). */
   translatedText?: string;
+  /**
+   * Set when the raw transcript matched an explicit Voice Command. When
+   * present, `text` is the raw utterance and cleanup/capture/translation
+   * were skipped — the caller executes the command instead.
+   */
+  command?: VoiceCommand;
 }
 
 /**
@@ -123,6 +131,16 @@ export async function transcribeUri(
       { primary: provider },
     );
     text = result.text;
+  }
+
+  // Voice Commands: checked on the raw transcript, before any processing —
+  // see spec/commands-contract.md for why. A match skips cleanup/capture/
+  // translation entirely; the caller executes the command instead.
+  if (settings.commandsEnabled) {
+    const command = matchVoiceCommand(text);
+    if (command) {
+      return { text, captured: [], command };
+    }
   }
 
   const llm = makeLlm(settings);

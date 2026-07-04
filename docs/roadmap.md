@@ -53,7 +53,15 @@
 - [ ] Android RN local mode: WAV/PCM recorder (e.g. react-native-audio-record)
       to unblock whisper.rn on Android
 - [ ] Swift app: WhisperKit on-device ASR adapter (iOS + macOS)
-- [ ] Voice commands routed from capture kinds ("cari catatan…" → search)
+- [x] **Voice Commands (shipped)** — `spec/commands-contract.md` +
+      `matchVoiceCommand()` in all three cores: deterministic regex match
+      (id+en) on the **raw transcript**, before cleanup/capture/translation —
+      `add_task` ("tambah tugas…"), `search` ("cari…"), `summarize`
+      ("ringkas…"). Opt-in via a "Voice Commands" setting (default off) to
+      avoid misfiring on normal dictation. Wired into all four apps: a match
+      adds straight to the Inbox, filters it with a "Search: …" header, or
+      summarizes the last 5 History entries via the LLM — skipping the
+      dictation pipeline entirely.
 
 ## v0.5 — Memory & Action Engine (the second-brain layer, shipped)
 

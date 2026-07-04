@@ -84,6 +84,10 @@ struct SettingsView: View {
                         text: $settings.openaiApiKey)
                 }
 
+                Toggle(
+                    "Voice Commands — \"tambah tugas…\", \"cari…\", \"ringkas\" instead of dictation",
+                    isOn: $settings.commandsEnabled)
+
                 Text(
                     "Keys are stored in the Keychain and sent only to the provider you pick."
                 )

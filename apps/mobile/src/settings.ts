@@ -34,6 +34,12 @@ export interface Settings {
   translateEnabled: boolean;
   /** Human-readable language name — substituted into the translate prompt directly. */
   translateTargetLanguage: string;
+  /**
+   * Voice Commands: interpret phrases starting with tambah/cari/ringkas
+   * (or add/search/summarize) as commands instead of dictation. Opt-in —
+   * see spec/commands-contract.md for why this defaults to off.
+   */
+  commandsEnabled: boolean;
 }
 
 /** Target languages for Instant Translation. No "auto" — a translation needs a specific target. */
@@ -62,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   memoryEnabled: false,
   translateEnabled: false,
   translateTargetLanguage: "English",
+  commandsEnabled: false,
 };
 
 export const PROVIDER_LABELS: Record<ProviderChoice, string> = {

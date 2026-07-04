@@ -59,6 +59,10 @@ struct AppSettings {
     /// Instant Translation: translate the cleaned result into [translateTargetLanguage].
     var translateEnabled = false
     var translateTargetLanguage: TranslateLanguage = .english
+    /// Voice Commands: interpret phrases starting with tambah/cari/ringkas
+    /// (or add/search/summarize) as commands instead of dictation. Opt-in —
+    /// see spec/commands-contract.md for why this defaults to off.
+    var commandsEnabled = false
 }
 
 /// Non-secret settings + history in UserDefaults; keys in the Keychain.
@@ -90,6 +94,7 @@ struct SettingsStore {
             {
                 settings.translateTargetLanguage = lang
             }
+            settings.commandsEnabled = json["commandsEnabled"] as? Bool ?? false
         }
         settings.groqApiKey = keychain.read(KeychainStore.groq)
         settings.openaiApiKey = keychain.read(KeychainStore.openai)
@@ -116,6 +121,7 @@ struct SettingsStore {
                 "memoryEnabled": settings.memoryEnabled,
                 "translateEnabled": settings.translateEnabled,
                 "translateTargetLanguage": settings.translateTargetLanguage.rawValue,
+                "commandsEnabled": settings.commandsEnabled,
             ] as [String: Any],
             forKey: Self.settingsKey)
     }

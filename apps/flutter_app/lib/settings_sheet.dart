@@ -23,6 +23,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late bool _memoryEnabled;
   late bool _translateEnabled;
   late TranslateLanguage _translateTargetLanguage;
+  late bool _commandsEnabled;
   late LocalModelChoice _localModel;
   late bool _hotkeyEnabled;
   late bool _autoPaste;
@@ -59,6 +60,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _memoryEnabled = s.memoryEnabled;
     _translateEnabled = s.translateEnabled;
     _translateTargetLanguage = s.translateTargetLanguage;
+    _commandsEnabled = s.commandsEnabled;
     _localModel = s.localModel;
     _hotkeyEnabled = s.hotkeyEnabled;
     _autoPaste = s.autoPaste;
@@ -107,6 +109,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
       memoryEnabled: _memoryEnabled,
       translateEnabled: _translateEnabled,
       translateTargetLanguage: _translateTargetLanguage,
+      commandsEnabled: _commandsEnabled,
       llmBaseUrl: _llmBaseUrl.text.trim(),
       localModel: _localModel,
       hotkeyEnabled: _hotkeyEnabled,
@@ -277,6 +280,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 'OpenAI API key (embeddings fallback)',
                 hint: 'sk-… — used only when the LLM endpoint above is empty',
               ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Voice Commands'),
+              subtitle: const Text(
+                  '"tambah tugas …", "cari …", "ringkas" instead of dictation'),
+              value: _commandsEnabled,
+              onChanged: (value) => setState(() => _commandsEnabled = value),
+            ),
             if (HotkeyService.isSupported) ...[
               _sectionLabel(theme, 'DESKTOP'),
               SwitchListTile(

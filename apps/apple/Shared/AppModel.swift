@@ -23,6 +23,8 @@ final class AppModel: ObservableObject {
     @Published var history: [HistoryEntry]
     @Published var inbox: [InboxEntry]
     @Published var related: [String: [RelatedDisplay]] = [:]
+    @Published var searchQuery: String?
+    @Published var summaryText: String?
 
     private let store = SettingsStore()
     private let memoryStore = MemoryStore()
@@ -107,6 +109,51 @@ final class AppModel: ObservableObject {
 
     func emailItem(_ entry: InboxEntry) {
         actionEngine.openMailto(subject: entry.item.title, body: entry.item.details ?? "")
+    }
+
+    /// Items to render in the Inbox: all of them, or a search filter's matches.
+    var visibleInbox: [InboxEntry] {
+        guard let query = searchQuery, !query.isEmpty else { return inbox }
+        let lower = query.lowercased()
+        return inbox.filter { entry in
+            entry.item.title.lowercased().contains(lower)
+                || (entry.item.details?.lowercased().contains(lower) ?? false)
+        }
+    }
+
+    /// Executes a matched Voice Command; returns the status text to show.
+    private func runVoiceCommand(_ command: VoiceCommand) async -> String {
+        switch command {
+        case .addTask(let title):
+            let item = CapturedItem(kind: .task, title: title)
+            let saved = await addCapturedItems(memoryStore, [item], settings)
+            inbox = saved + inbox
+            related = Self.computeRelated(memoryStore, inbox)
+            return "Task added: \(title)"
+        case .search(let query):
+            let lower = query.lowercased()
+            let count = inbox.filter { entry in
+                entry.item.title.lowercased().contains(lower)
+                    || (entry.item.details?.lowercased().contains(lower) ?? false)
+            }.count
+            searchQuery = query
+            summaryText = nil
+            return "\(count) result(s) for \"\(query)\""
+        case .summarize:
+            guard let llm = makeLlm() else {
+                return "Add an OpenRouter key or LLM endpoint to summarize"
+            }
+            let recent = history.prefix(5).map(\.text).joined(separator: "\n\n")
+            guard !recent.isEmpty else { return "No recent dictations to summarize" }
+            do {
+                let summary = try await llm.summarize(recent)
+                summaryText = summary
+                searchQuery = nil
+                return "Summary ready"
+            } catch {
+                return "Summarize failed: \(error.localizedDescription)"
+            }
+        }
     }
 
     /// LLM client for cleanup/capture. `llmBaseURL` points at any
@@ -195,6 +242,15 @@ final class AppModel: ObservableObject {
                     audio: .fileURL(url, fileName: "dictation.wav", mimeType: "audio/wav"),
                     language: settings.language),
                 primary: buildProvider())
+
+            // Voice Commands: checked on the raw transcript, before any
+            // processing — see spec/commands-contract.md for why. A match
+            // skips cleanup/capture/translation entirely.
+            if settings.commandsEnabled, let command = matchVoiceCommand(transcription.text) {
+                status = await runVoiceCommand(command)
+                phase = .idle
+                return
+            }
 
             let llm = makeLlm()
             if settings.llmCleanup && llm != nil { status = "Polishing with LLM…" }

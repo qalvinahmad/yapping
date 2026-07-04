@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { CapturedItem, VoiceCommand } from "@yapping/core";
+
 import {
   downloadReminderIcs,
   openGoogleCalendar,
@@ -37,7 +39,7 @@ import {
   type ProviderChoice,
   type Settings,
 } from "./settings.js";
-import { transcribeBlob } from "./transcribe.js";
+import { makeLlm, transcribeBlob } from "./transcribe.js";
 
 interface HistoryItem {
   id: string;
@@ -70,6 +72,8 @@ export default function App() {
   const [related, setRelated] = useState<Record<string, RelatedDisplay[]>>({});
   const [showSettings, setShowSettings] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string | null>(null);
+  const [summaryText, setSummaryText] = useState<string | null>(null);
 
   // IndexedDB is async — load once, then refresh related links whenever the
   // inbox set changes size (new items may have linked to older ones too).
@@ -94,6 +98,17 @@ export default function App() {
   const chunksRef = useRef<Blob[]>([]);
   const cancelledRef = useRef(false);
 
+  // Voice Commands read the *latest* inbox/history inside the recorder's
+  // onstop closure without re-creating the recorder callback on every change.
+  const inboxRef = useRef<InboxItem[]>([]);
+  useEffect(() => {
+    inboxRef.current = inbox;
+  }, [inbox]);
+  const historyRef = useRef<HistoryItem[]>([]);
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
   const updateSettings = (patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
@@ -116,6 +131,46 @@ export default function App() {
   const clearHistory = () => {
     localStorage.removeItem(HISTORY_KEY);
     setHistory([]);
+  };
+
+  /** Executes a matched Voice Command; returns the status text to show. */
+  const runVoiceCommand = async (command: VoiceCommand): Promise<string> => {
+    switch (command.type) {
+      case "add_task": {
+        const item: CapturedItem = { kind: "task", title: command.title, tags: [] };
+        const saved = await addCapturedItems([item], settings);
+        setInbox((prev) => [...saved, ...prev]);
+        return `Task added: ${command.title}`;
+      }
+      case "search": {
+        const query = command.query.toLowerCase();
+        const count = inboxRef.current.filter(
+          (item) =>
+            item.title.toLowerCase().includes(query) ||
+            (item.details ?? "").toLowerCase().includes(query),
+        ).length;
+        setSearchQuery(command.query);
+        setSummaryText(null);
+        return `${count} result(s) for "${command.query}"`;
+      }
+      case "summarize": {
+        const llm = makeLlm(settings);
+        if (!llm) return "Add an OpenRouter key or LLM endpoint to summarize";
+        const recent = historyRef.current
+          .slice(0, 5)
+          .map((h) => h.text)
+          .join("\n\n");
+        if (!recent) return "No recent dictations to summarize";
+        try {
+          const summary = await llm.summarize(recent);
+          setSummaryText(summary);
+          setSearchQuery(null);
+          return "Summary ready";
+        } catch (e) {
+          return `Summarize failed: ${e instanceof Error ? e.message : String(e)}`;
+        }
+      }
+    }
   };
 
   const startRecording = useCallback(async () => {
@@ -144,6 +199,15 @@ export default function App() {
         const blob = new Blob(chunksRef.current, { type: mimeType });
         try {
           const outcome = await transcribeBlob(blob, mimeType, settings, setStatus);
+
+          // Voice Commands: execute instead of showing a normal dictation result.
+          if (outcome.command) {
+            setResult("");
+            setTranslatedResult("");
+            setStatus(await runVoiceCommand(outcome.command));
+            return;
+          }
+
           setResult(outcome.text);
           setTranslatedResult(outcome.translatedText ?? "");
           pushHistory(outcome.text, outcome.providerLabel);
@@ -424,6 +488,15 @@ export default function App() {
             </label>
           )}
 
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={settings.commandsEnabled}
+              onChange={(e) => updateSettings({ commandsEnabled: e.target.checked })}
+            />
+            Voice Commands — "tambah tugas …", "cari …", "ringkas" instead of dictation
+          </label>
+
           <p className="hint">
             Keys are stored only in this browser and sent only to the provider you pick.
           </p>
@@ -468,18 +541,54 @@ export default function App() {
             </button>
           </section>
         )}
+
+        {summaryText && (
+          <section className="card result">
+            <p style={{ whiteSpace: "pre-wrap" }}>{summaryText}</p>
+            <button
+              className="ghost-button"
+              onClick={() => setSummaryText(null)}
+              aria-label="Dismiss summary"
+            >
+              <span>Dismiss</span>
+            </button>
+          </section>
+        )}
       </main>
 
       {inbox.length > 0 && (
         <section className="history inbox">
           <div className="history-header">
-            <h2>AI Inbox</h2>
-            <button className="ghost-button" onClick={clearAllInbox} aria-label="Clear inbox">
-              <TrashIcon />
-            </button>
+            <h2>
+              {searchQuery
+                ? `Search: "${searchQuery}"`
+                : "AI Inbox"}
+            </h2>
+            {searchQuery ? (
+              <button
+                className="ghost-button"
+                onClick={() => setSearchQuery(null)}
+                aria-label="Clear search"
+              >
+                <span>Clear search</span>
+              </button>
+            ) : (
+              <button className="ghost-button" onClick={clearAllInbox} aria-label="Clear inbox">
+                <TrashIcon />
+              </button>
+            )}
           </div>
           <ul>
-            {inbox.map((item) => {
+            {inbox
+              .filter((item) => {
+                if (!searchQuery) return true;
+                const query = searchQuery.toLowerCase();
+                return (
+                  item.title.toLowerCase().includes(query) ||
+                  (item.details ?? "").toLowerCase().includes(query)
+                );
+              })
+              .map((item) => {
               const action = resolveAction(item);
               const itemRelated = related[item.id] ?? [];
               return (

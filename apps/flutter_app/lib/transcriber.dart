@@ -83,12 +83,18 @@ class TranscribeOutcome {
   /// Instant Translation output (null when translation is off or fails).
   final String? translatedText;
 
+  /// Set when the raw transcript matched an explicit Voice Command. When
+  /// present, [text] is the raw utterance and cleanup/capture/translation
+  /// were skipped — the caller executes the command instead.
+  final VoiceCommand? command;
+
   const TranscribeOutcome({
     required this.text,
     required this.providerId,
     required this.model,
     required this.captured,
     this.translatedText,
+    this.command,
   });
 }
 
@@ -117,6 +123,22 @@ Future<TranscribeOutcome> transcribeFile(
         ? const Duration(minutes: 10)
         : defaultTimeout,
   );
+
+  // Voice Commands: checked on the raw transcript, before any processing —
+  // see spec/commands-contract.md for why. A match skips cleanup/capture/
+  // translation entirely; the caller executes the command instead.
+  if (settings.commandsEnabled) {
+    final command = matchVoiceCommand(result.text);
+    if (command != null) {
+      return TranscribeOutcome(
+        text: result.text,
+        providerId: result.providerId,
+        model: result.model,
+        captured: const [],
+        command: command,
+      );
+    }
+  }
 
   final llm = makeLlm(settings);
   final cleaned = await postProcess(

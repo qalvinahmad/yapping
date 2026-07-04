@@ -80,6 +80,11 @@ class AppSettings {
   bool translateEnabled;
   TranslateLanguage translateTargetLanguage;
 
+  /// Voice Commands: interpret phrases starting with tambah/cari/ringkas
+  /// (or add/search/summarize) as commands instead of dictation. Opt-in —
+  /// see spec/commands-contract.md for why this defaults to off.
+  bool commandsEnabled;
+
   /// Serialized hotkey_manager HotKey (json), null = default Alt+Space.
   Map<String, dynamic>? hotkeyJson;
 
@@ -99,6 +104,7 @@ class AppSettings {
     this.memoryEnabled = false,
     this.translateEnabled = false,
     this.translateTargetLanguage = TranslateLanguage.english,
+    this.commandsEnabled = false,
     this.hotkeyEnabled = true,
     this.autoPaste = false,
     this.hotkeyJson,
@@ -161,6 +167,7 @@ class SettingsStore {
         (l) => l.name == json['translateTargetLanguage'],
         orElse: () => TranslateLanguage.english,
       ),
+      commandsEnabled: json['commandsEnabled'] as bool? ?? false,
       hotkeyEnabled: json['hotkeyEnabled'] as bool? ?? true,
       autoPaste: json['autoPaste'] as bool? ?? false,
       hotkeyJson: json['hotkey'] as Map<String, dynamic>?,
@@ -209,6 +216,7 @@ class SettingsStore {
         'memoryEnabled': settings.memoryEnabled,
         'translateEnabled': settings.translateEnabled,
         'translateTargetLanguage': settings.translateTargetLanguage.name,
+        'commandsEnabled': settings.commandsEnabled,
         'hotkeyEnabled': settings.hotkeyEnabled,
         'autoPaste': settings.autoPaste,
         if (settings.hotkeyJson != null) 'hotkey': settings.hotkeyJson,

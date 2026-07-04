@@ -56,6 +56,8 @@ export {
   type IntentLlm,
 } from "./capture.js";
 
+export { matchVoiceCommand, type VoiceCommand } from "./commands.js";
+
 export {
   EMBEDDINGS_PRESETS,
   EmbeddingsClient,

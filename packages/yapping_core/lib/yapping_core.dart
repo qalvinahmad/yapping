@@ -6,6 +6,7 @@ library;
 export 'src/types.dart';
 export 'src/actions.dart';
 export 'src/capture.dart';
+export 'src/commands.dart';
 export 'src/dates.dart';
 export 'src/embeddings.dart';
 export 'src/fallback.dart';

@@ -40,6 +40,8 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   String _result = '';
   String? _translatedResult;
+  String? _searchQuery;
+  String? _summaryText;
 
   @override
   void initState() {
@@ -60,6 +62,17 @@ class _HomePageState extends State<HomePage> {
       _related = _computeRelated(memoryStore, _inbox);
     });
     await _syncHotkey();
+  }
+
+  List<InboxItem> get _visibleInbox {
+    final query = _searchQuery;
+    if (query == null) return _inbox;
+    final lower = query.toLowerCase();
+    return _inbox.where((entry) {
+      final item = entry.item;
+      return item.title.toLowerCase().contains(lower) ||
+          (item.details?.toLowerCase().contains(lower) ?? false);
+    }).toList();
   }
 
   Map<String, List<RelatedDisplay>> _computeRelated(
@@ -141,6 +154,49 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  /// Executes a matched Voice Command; returns the status text to show.
+  Future<String> _runVoiceCommand(VoiceCommand command) async {
+    switch (command) {
+      case AddTaskCommand(:final title):
+        final memoryStore = _memoryStore;
+        if (memoryStore == null) return 'Task added: $title';
+        final item = CapturedItem(kind: CapturedKind.task, title: title);
+        final saved = await addCapturedItems(memoryStore, [item], _settings);
+        setState(() {
+          _inbox = [...saved, ..._inbox];
+          _related = _computeRelated(memoryStore, _inbox);
+        });
+        return 'Task added: $title';
+      case SearchCommand(:final query):
+        final lower = query.toLowerCase();
+        final count = _inbox.where((entry) {
+          final item = entry.item;
+          return item.title.toLowerCase().contains(lower) ||
+              (item.details?.toLowerCase().contains(lower) ?? false);
+        }).length;
+        setState(() {
+          _searchQuery = query;
+          _summaryText = null;
+        });
+        return '$count result(s) for "$query"';
+      case SummarizeCommand():
+        final llm = makeLlm(_settings);
+        if (llm == null) return 'Add an OpenRouter key or LLM endpoint to summarize';
+        final recent = _history.take(5).map((h) => h.text).join('\n\n');
+        if (recent.isEmpty) return 'No recent dictations to summarize';
+        try {
+          final summary = await llm.summarize(recent);
+          setState(() {
+            _summaryText = summary;
+            _searchQuery = null;
+          });
+          return 'Summary ready';
+        } catch (e) {
+          return 'Summarize failed: $e';
+        }
+    }
+  }
+
   Future<void> _stopAndTranscribe() async {
     final path = await _recorder.stop();
     if (path == null) {
@@ -159,6 +215,18 @@ class _HomePageState extends State<HomePage> {
           if (mounted) setState(() => _status = status);
         },
       );
+
+      // Voice Commands: execute instead of showing a normal dictation result.
+      if (result.command != null) {
+        final commandStatus = await _runVoiceCommand(result.command!);
+        setState(() {
+          _result = '';
+          _translatedResult = null;
+          _status = commandStatus;
+        });
+        return;
+      }
+
       final entry = HistoryEntry(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         text: result.text,
@@ -305,32 +373,39 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             if (_result.isNotEmpty) _resultCard(theme),
+            if (_summaryText != null) _summaryCard(theme),
             if (_inbox.isNotEmpty) ...[
               const SizedBox(height: 32),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'AI INBOX',
+                    _searchQuery != null ? 'SEARCH: "$_searchQuery"' : 'AI INBOX',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.outline,
                       letterSpacing: 1.2,
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                    tooltip: 'Clear inbox',
-                    onPressed: () async {
-                      _memoryStore?.clear();
-                      setState(() {
-                        _inbox = [];
-                        _related = {};
-                      });
-                    },
-                  ),
+                  if (_searchQuery != null)
+                    TextButton(
+                      onPressed: () => setState(() => _searchQuery = null),
+                      child: const Text('Clear search'),
+                    )
+                  else
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      tooltip: 'Clear inbox',
+                      onPressed: () async {
+                        _memoryStore?.clear();
+                        setState(() {
+                          _inbox = [];
+                          _related = {};
+                        });
+                      },
+                    ),
                 ],
               ),
-              ..._inbox.map((entry) => _inboxCard(theme, entry)),
+              ..._visibleInbox.map((entry) => _inboxCard(theme, entry)),
             ],
             if (_history.isNotEmpty) ...[
               const SizedBox(height: 32),
@@ -422,6 +497,26 @@ class _HomePageState extends State<HomePage> {
               },
               icon: const Icon(Icons.copy_rounded, size: 16),
               label: const Text('Copy'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryCard(ThemeData theme) {
+    return Card(
+      margin: const EdgeInsets.only(top: 20),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_summaryText!),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => setState(() => _summaryText = null),
+              child: const Text('Dismiss'),
             ),
           ],
         ),

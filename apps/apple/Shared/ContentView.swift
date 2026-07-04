@@ -22,6 +22,9 @@ struct ContentView: View {
                 if !model.result.isEmpty {
                     resultCard
                 }
+                if let summary = model.summaryText {
+                    summaryCard(summary)
+                }
                 if !model.inbox.isEmpty {
                     inboxSection
                 }
@@ -115,6 +118,24 @@ struct ContentView: View {
         .background(cardBackground)
     }
 
+    /// Voice Command "summarize" result — dismissible summary of recent dictations.
+    private func summaryCard(_ summary: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("SUMMARY")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .kerning(1.2)
+            Text(summary).textSelection(.enabled)
+            Button("Dismiss") {
+                model.summaryText = nil
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(cardBackground)
+    }
+
     private func kindColor(_ kind: CapturedKind) -> Color {
         switch kind {
         case .task: return Color(red: 0.18, green: 0.49, blue: 0.26)
@@ -131,17 +152,29 @@ struct ContentView: View {
     private var inboxSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("AI INBOX")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .kerning(1.2)
-                Spacer()
-                Button(role: .destructive, action: model.clearInbox) {
-                    Image(systemName: "trash")
+                if let query = model.searchQuery {
+                    Text("SEARCH: \"\(query)\"")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .kerning(1.2)
+                    Spacer()
+                    Button("Clear search") {
+                        model.searchQuery = nil
+                    }
+                    .buttonStyle(.borderless)
+                } else {
+                    Text("AI INBOX")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .kerning(1.2)
+                    Spacer()
+                    Button(role: .destructive, action: model.clearInbox) {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(.borderless)
                 }
-                .buttonStyle(.borderless)
             }
-            ForEach(model.inbox) { entry in
+            ForEach(model.visibleInbox) { entry in
                 HStack(alignment: .top, spacing: 12) {
                     Button {
                         model.toggleInboxDone(entry.id)

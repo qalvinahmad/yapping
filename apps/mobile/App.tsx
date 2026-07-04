@@ -20,7 +20,7 @@ import {
   View,
 } from "react-native";
 
-import type { CapturedKind } from "@yapping/core";
+import type { CapturedItem, CapturedKind, VoiceCommand } from "@yapping/core";
 
 import { openGoogleCalendar, openMailto, resolveAction } from "./src/actions";
 import {
@@ -45,7 +45,7 @@ import {
   type ProviderChoice,
   type Settings,
 } from "./src/settings";
-import { localUnavailableReason, missingKey, transcribeUri } from "./src/transcribe";
+import { localUnavailableReason, makeLlm, missingKey, transcribeUri } from "./src/transcribe";
 
 type Phase = "idle" | "recording" | "processing";
 
@@ -93,6 +93,8 @@ export default function App() {
   const [result, setResult] = useState("");
   const [translatedResult, setTranslatedResult] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string | null>(null);
+  const [summaryText, setSummaryText] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -140,6 +142,46 @@ export default function App() {
     setStatus("Recording — tap to finish");
   };
 
+  /** Executes a matched Voice Command; returns the status text to show. */
+  const runVoiceCommand = async (command: VoiceCommand): Promise<string> => {
+    switch (command.type) {
+      case "add_task": {
+        const item: CapturedItem = { kind: "task", title: command.title, tags: [] };
+        const saved = await addCapturedItems([item], settings);
+        setInbox((prev) => [...saved, ...prev]);
+        return `Task added: ${command.title}`;
+      }
+      case "search": {
+        const query = command.query.toLowerCase();
+        const count = inbox.filter(
+          (item) =>
+            item.title.toLowerCase().includes(query) ||
+            (item.details ?? "").toLowerCase().includes(query),
+        ).length;
+        setSearchQuery(command.query);
+        setSummaryText(null);
+        return `${count} result(s) for "${command.query}"`;
+      }
+      case "summarize": {
+        const llm = makeLlm(settings);
+        if (!llm) return "Add an OpenRouter key or LLM endpoint to summarize";
+        const recent = history
+          .slice(0, 5)
+          .map((h) => h.text)
+          .join("\n\n");
+        if (!recent) return "No recent dictations to summarize";
+        try {
+          const summary = await llm.summarize(recent);
+          setSummaryText(summary);
+          setSearchQuery(null);
+          return "Summary ready";
+        } catch (e) {
+          return `Summarize failed: ${e instanceof Error ? e.message : String(e)}`;
+        }
+      }
+    }
+  };
+
   const stopAndTranscribe = async () => {
     setPhase("processing");
     setStatus("Transcribing…");
@@ -148,6 +190,15 @@ export default function App() {
       const uri = recorder.uri;
       if (!uri) throw new Error("No recording produced");
       const outcome = await transcribeUri(uri, settings, setStatus);
+
+      // Voice Commands: execute instead of showing a normal dictation result.
+      if (outcome.command) {
+        setResult("");
+        setTranslatedResult("");
+        setStatus(await runVoiceCommand(outcome.command));
+        return;
+      }
+
       setResult(outcome.text);
       setTranslatedResult(outcome.translatedText ?? "");
       // Instant Translation: the translated text is the useful paste target.
@@ -255,17 +306,42 @@ export default function App() {
               </Pressable>
             </View>
           ) : null}
+          {summaryText ? (
+            <View style={styles.card}>
+              <Text style={styles.resultText}>{summaryText}</Text>
+              <Pressable style={styles.ghostButton} onPress={() => setSummaryText(null)}>
+                <Text style={styles.ghostButtonText}>Dismiss</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         {inbox.length > 0 && (
           <View style={styles.historySection}>
             <View style={styles.historyHeader}>
-              <Text style={styles.historyTitle}>AI INBOX</Text>
-              <Pressable onPress={clearAllInbox}>
-                <Text style={styles.clearText}>Clear</Text>
-              </Pressable>
+              <Text style={styles.historyTitle}>
+                {searchQuery ? `SEARCH: "${searchQuery}"` : "AI INBOX"}
+              </Text>
+              {searchQuery ? (
+                <Pressable onPress={() => setSearchQuery(null)}>
+                  <Text style={styles.clearText}>Clear search</Text>
+                </Pressable>
+              ) : (
+                <Pressable onPress={clearAllInbox}>
+                  <Text style={styles.clearText}>Clear</Text>
+                </Pressable>
+              )}
             </View>
-            {inbox.map((item) => {
+            {inbox
+              .filter((item) => {
+                if (!searchQuery) return true;
+                const query = searchQuery.toLowerCase();
+                return (
+                  item.title.toLowerCase().includes(query) ||
+                  (item.details ?? "").toLowerCase().includes(query)
+                );
+              })
+              .map((item) => {
               const action = resolveAction(item);
               const itemRelated = related[item.id] ?? [];
               return (
@@ -542,6 +618,14 @@ export default function App() {
                     onChange={(openaiApiKey) => updateSettings({ openaiApiKey })}
                   />
                 )}
+
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Voice Commands</Text>
+                <Switch
+                  value={settings.commandsEnabled}
+                  onValueChange={(commandsEnabled) => updateSettings({ commandsEnabled })}
+                />
+              </View>
 
               <Text style={styles.hint}>
                 Keys are stored only on this device and sent only to the provider you
