@@ -22,7 +22,17 @@ import {
 
 import type { CapturedKind } from "@yapping/core";
 
-import { clearInbox, loadInbox, saveInbox, withCaptured, type InboxItem } from "./src/inbox";
+import { openGoogleCalendar, openMailto, resolveAction } from "./src/actions";
+import {
+  clearInbox,
+  deleteInboxItem,
+  loadInboxItems,
+  relatedTitles,
+  saveInboxItem,
+  type InboxItem,
+  type RelatedDisplay,
+} from "./src/db";
+import { addCapturedItems } from "./src/memoryEngine";
 import {
   DEFAULT_SETTINGS,
   loadHistory,
@@ -75,6 +85,7 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
+  const [related, setRelated] = useState<Record<string, RelatedDisplay[]>>({});
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState("Tap to dictate");
   const [error, setError] = useState("");
@@ -85,14 +96,22 @@ export default function App() {
     void (async () => {
       setSettings(await loadSettings());
       setHistory(await loadHistory());
-      setInbox(await loadInbox());
+      setInbox(await loadInboxItems());
     })();
   }, []);
 
-  const updateInbox = async (next: InboxItem[]) => {
-    setInbox(next);
-    await saveInbox(next);
-  };
+  useEffect(() => {
+    if (inbox.length === 0) {
+      setRelated({});
+      return;
+    }
+    void (async () => {
+      const entries = await Promise.all(
+        inbox.map(async (item) => [item.id, await relatedTitles(item.id)] as const),
+      );
+      setRelated(Object.fromEntries(entries));
+    })();
+  }, [inbox.length]);
 
   const updateSettings = (patch: Partial<Settings>) => {
     setSettings((prev) => {
@@ -128,11 +147,6 @@ export default function App() {
       const outcome = await transcribeUri(uri, settings, setStatus);
       setResult(outcome.text);
       await Clipboard.setStringAsync(outcome.text);
-      setStatus(
-        outcome.captured.length > 0
-          ? `Copied — ${outcome.captured.length} item(s) captured to Inbox`
-          : "Copied to clipboard",
-      );
       const next = [
         {
           id: `${Date.now()}`,
@@ -145,7 +159,12 @@ export default function App() {
       setHistory(next);
       await saveHistory(next);
       if (outcome.captured.length > 0) {
-        await updateInbox(withCaptured(inbox, outcome.captured));
+        if (settings.memoryEnabled) setStatus("Linking related items…");
+        const saved = await addCapturedItems(outcome.captured, settings);
+        setInbox((prev) => [...saved, ...prev]);
+        setStatus(`Copied — ${outcome.captured.length} item(s) captured to Inbox`);
+      } else {
+        setStatus("Copied to clipboard");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -158,6 +177,23 @@ export default function App() {
   const clearHistory = async () => {
     setHistory([]);
     await AsyncStorage.removeItem("yapping.history.v1");
+  };
+
+  const toggleDone = async (item: InboxItem) => {
+    const updated = { ...item, done: !item.done };
+    await saveInboxItem(updated);
+    setInbox((prev) => prev.map((entry) => (entry.id === item.id ? updated : entry)));
+  };
+
+  const deleteItem = async (id: string) => {
+    await deleteInboxItem(id);
+    setInbox((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
+  const clearAllInbox = async () => {
+    await clearInbox();
+    setInbox([]);
+    setRelated({});
   };
 
   const keyMissing = missingKey(settings);
@@ -217,74 +253,96 @@ export default function App() {
           <View style={styles.historySection}>
             <View style={styles.historyHeader}>
               <Text style={styles.historyTitle}>AI INBOX</Text>
-              <Pressable
-                onPress={async () => {
-                  setInbox([]);
-                  await clearInbox();
-                }}
-              >
+              <Pressable onPress={clearAllInbox}>
                 <Text style={styles.clearText}>Clear</Text>
               </Pressable>
             </View>
-            {inbox.map((item) => (
-              <View key={item.id} style={[styles.card, styles.inboxCard]}>
-                <Pressable
-                  style={[styles.checkBox, item.done && styles.checkBoxDone]}
-                  onPress={() =>
-                    updateInbox(
-                      inbox.map((entry) =>
-                        entry.id === item.id ? { ...entry, done: !entry.done } : entry,
-                      ),
-                    )
-                  }
-                >
-                  {item.done ? <Text style={styles.checkMark}>✓</Text> : null}
-                </Pressable>
-                <View style={styles.inboxBody}>
-                  <Text
-                    style={[styles.inboxTitle, item.done && styles.inboxTitleDone]}
+            {inbox.map((item) => {
+              const action = resolveAction(item);
+              const itemRelated = related[item.id] ?? [];
+              return (
+                <View key={item.id} style={[styles.card, styles.inboxCard]}>
+                  <Pressable
+                    style={[styles.checkBox, item.done && styles.checkBoxDone]}
+                    onPress={() => toggleDone(item)}
                   >
-                    {item.title}
-                  </Text>
-                  {item.details ? (
-                    <Text style={styles.historyMeta}>{item.details}</Text>
-                  ) : null}
-                  <View style={styles.metaRow}>
-                    <View
-                      style={[
-                        styles.kindChip,
-                        { backgroundColor: `${KIND_COLORS[item.kind]}22` },
-                      ]}
+                    {item.done ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </Pressable>
+                  <View style={styles.inboxBody}>
+                    <Text
+                      style={[styles.inboxTitle, item.done && styles.inboxTitleDone]}
                     >
-                      <Text style={[styles.kindChipText, { color: KIND_COLORS[item.kind] }]}>
-                        {item.kind}
-                      </Text>
-                    </View>
-                    {[
-                      item.due ? `due: ${item.due}` : null,
-                      item.person,
-                      item.project,
-                      item.priority,
-                      item.mood ? `mood: ${item.mood}` : null,
-                      ...item.tags,
-                    ]
-                      .filter((m): m is string => Boolean(m))
-                      .map((m) => (
-                        <Text key={m} style={styles.historyMeta}>
-                          {m}
+                      {item.title}
+                    </Text>
+                    {item.details ? (
+                      <Text style={styles.historyMeta}>{item.details}</Text>
+                    ) : null}
+                    <View style={styles.metaRow}>
+                      <View
+                        style={[
+                          styles.kindChip,
+                          { backgroundColor: `${KIND_COLORS[item.kind]}22` },
+                        ]}
+                      >
+                        <Text style={[styles.kindChipText, { color: KIND_COLORS[item.kind] }]}>
+                          {item.kind}
                         </Text>
-                      ))}
+                      </View>
+                      {[
+                        item.due ? `due: ${item.due}` : null,
+                        item.person,
+                        item.project,
+                        item.priority,
+                        item.mood ? `mood: ${item.mood}` : null,
+                        ...item.tags,
+                      ]
+                        .filter((m): m is string => Boolean(m))
+                        .map((m) => (
+                          <Text key={m} style={styles.historyMeta}>
+                            {m}
+                          </Text>
+                        ))}
+                    </View>
+                    {(action || item.person) && (
+                      <View style={styles.actionRow}>
+                        {action?.kind === "reminder" && (
+                          <Pressable
+                            style={styles.actionChip}
+                            onPress={() => openGoogleCalendar(action, item.details)}
+                          >
+                            <Text style={styles.actionChipText}>Add reminder</Text>
+                          </Pressable>
+                        )}
+                        {action?.kind === "calendar" && (
+                          <Pressable
+                            style={styles.actionChip}
+                            onPress={() => openGoogleCalendar(action, item.details)}
+                          >
+                            <Text style={styles.actionChipText}>Add to calendar</Text>
+                          </Pressable>
+                        )}
+                        {item.person && (
+                          <Pressable
+                            style={styles.actionChip}
+                            onPress={() => openMailto(item)}
+                          >
+                            <Text style={styles.actionChipText}>Email</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    )}
+                    {itemRelated.length > 0 && (
+                      <Text style={styles.relatedText}>
+                        Related: {itemRelated.map((r) => r.title).join(", ")}
+                      </Text>
+                    )}
                   </View>
+                  <Pressable onPress={() => deleteItem(item.id)}>
+                    <Text style={styles.clearText}>×</Text>
+                  </Pressable>
                 </View>
-                <Pressable
-                  onPress={() =>
-                    updateInbox(inbox.filter((entry) => entry.id !== item.id))
-                  }
-                >
-                  <Text style={styles.clearText}>×</Text>
-                </Pressable>
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -379,7 +437,9 @@ export default function App() {
                   onChange={(elevenlabsApiKey) => updateSettings({ elevenlabsApiKey })}
                 />
               )}
-              {(settings.provider === "openrouter" || settings.llmCleanup) && (
+              {(settings.provider === "openrouter" ||
+                settings.llmCleanup ||
+                settings.captureEnabled) && (
                 <KeyField
                   label="OpenRouter API key"
                   value={settings.openrouterApiKey}
@@ -418,6 +478,24 @@ export default function App() {
                   />
                 </View>
               )}
+
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Memory Engine (embed & auto-link)</Text>
+                <Switch
+                  value={settings.memoryEnabled}
+                  onValueChange={(memoryEnabled) => updateSettings({ memoryEnabled })}
+                />
+              </View>
+
+              {settings.memoryEnabled &&
+                !settings.llmBaseUrl &&
+                settings.provider !== "openai" && (
+                  <KeyField
+                    label="OpenAI API key (embeddings fallback)"
+                    value={settings.openaiApiKey}
+                    onChange={(openaiApiKey) => updateSettings({ openaiApiKey })}
+                  />
+                )}
 
               <Text style={styles.hint}>
                 Keys are stored only on this device and sent only to the provider you
@@ -483,6 +561,20 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   kindChipText: { fontSize: 12, fontWeight: "600" },
+  actionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 6,
+  },
+  actionChip: {
+    backgroundColor: "#ECEDFB",
+    borderRadius: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+  },
+  actionChipText: { color: ACCENT, fontSize: 12, fontWeight: "600" },
+  relatedText: { color: INK_SOFT, fontSize: 12, marginTop: 6 },
   checkBox: {
     width: 22,
     height: 22,

@@ -38,6 +38,8 @@ struct AppSettings {
     /// Optional OpenAI-compatible chat endpoint for LLM steps (e.g. Ollama).
     /// Empty = OpenRouter.
     var llmBaseURL = ""
+    /// Memory Engine: embed captured items and auto-link related ones.
+    var memoryEnabled = false
 }
 
 /// Non-secret settings + history in UserDefaults; keys in the Keychain.
@@ -62,6 +64,7 @@ struct SettingsStore {
             settings.llmCleanup = json["llmCleanup"] as? Bool ?? false
             settings.captureEnabled = json["captureEnabled"] as? Bool ?? false
             settings.llmBaseURL = json["llmBaseUrl"] as? String ?? ""
+            settings.memoryEnabled = json["memoryEnabled"] as? Bool ?? false
         }
         settings.groqApiKey = keychain.read(KeychainStore.groq)
         settings.openaiApiKey = keychain.read(KeychainStore.openai)
@@ -85,6 +88,7 @@ struct SettingsStore {
                 "llmCleanup": settings.llmCleanup,
                 "captureEnabled": settings.captureEnabled,
                 "llmBaseUrl": settings.llmBaseURL,
+                "memoryEnabled": settings.memoryEnabled,
             ] as [String: Any],
             forKey: Self.settingsKey)
     }

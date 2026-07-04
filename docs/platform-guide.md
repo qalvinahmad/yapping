@@ -119,6 +119,35 @@ Every app wires it the same way: transcribe → post-process → `extractIntents
 app switches between OpenRouter and a local model (recommendation: Qwen 3 8B
 via Ollama for intent extraction).
 
+## The Memory & Action Engine (same math, per-platform storage/OS calls)
+
+```
+embed = EmbeddingsClient(baseUrl: "http://localhost:11434/v1", model: "nomic-embed-text")
+vector = embed.embed([embeddingText(item)])[0]              // spec/memory-action-contract.md
+related = findRelated(vector, storedVectors, threshold: 0.6, limit: 3)
+planned = planAction(item, now)                              // .reminder | .calendar | nil
+```
+
+`EmbeddingsClient` and the ranking math (`cosineSimilarity`/`findRelated`) are
+identical in all three cores — same keyless-Ollama-first resolution as the
+Capture Engine's LLM. What differs per app is **storage** (no shared library;
+each platform's native option was the pragmatic choice) and **what happens
+when the user taps an action button**:
+
+| | Storage | Reminder/Calendar action |
+|---|---|---|
+| `apps/web` | IndexedDB (`memory_items`/`memory_links`) | Google Calendar URL (new tab) + `.ics` download |
+| `apps/mobile` (RN) | `expo-sqlite` | Google Calendar URL via `Linking.openURL` |
+| `apps/flutter_app` | `sqlite3` + `sqlite3_flutter_libs` (FFI, all platforms) | Google Calendar URL via `url_launcher` |
+| `apps/apple` (Swift) | SQLite3 C API directly (no package — `import SQLite3`) | **Real EventKit** reminder/event (`ActionEngine.swift`) |
+
+The Swift app is the only one with true native Reminders.app/Calendar.app
+integration; the others use a Google Calendar prefilled-event URL, which is
+portable without extra native permission plumbing. All four also offer a
+plain `mailto:` open when a captured item has a `person`. Each store migrates
+the flat v0.3 JSON inbox to its new schema on first open — no data loss when
+upgrading.
+
 ## Adding a provider (the reuse contract in practice)
 
 1. `spec/provider-contract.md` — add the catalog row + any new error rules.

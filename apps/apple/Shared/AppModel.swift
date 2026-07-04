@@ -21,16 +21,26 @@ final class AppModel: ObservableObject {
     @Published var result = ""
     @Published var history: [HistoryEntry]
     @Published var inbox: [InboxEntry]
+    @Published var related: [String: [RelatedDisplay]] = [:]
 
     private let store = SettingsStore()
-    private let inboxStore = InboxStore()
+    private let memoryStore = MemoryStore()
     private let recorder = AudioRecorderService()
+    private let actionEngine = ActionEngine()
 
     init() {
         let store = SettingsStore()
         settings = store.readSettings()
         history = store.readHistory()
-        inbox = InboxStore().read()
+        let memoryStore = MemoryStore()
+        inbox = memoryStore.readAll()
+        related = Self.computeRelated(memoryStore, inbox)
+    }
+
+    private static func computeRelated(
+        _ store: MemoryStore, _ items: [InboxEntry]
+    ) -> [String: [RelatedDisplay]] {
+        Dictionary(uniqueKeysWithValues: items.map { ($0.id, store.relatedTitles($0.id)) })
     }
 
     var missingKey: Bool {
@@ -55,20 +65,47 @@ final class AppModel: ObservableObject {
     }
 
     func toggleInboxDone(_ id: String) {
-        if let index = inbox.firstIndex(where: { $0.id == id }) {
-            inbox[index].done.toggle()
-            inboxStore.write(inbox)
-        }
+        guard let index = inbox.firstIndex(where: { $0.id == id }) else { return }
+        inbox[index].done.toggle()
+        memoryStore.upsert(inbox[index])
     }
 
     func deleteInboxEntry(_ id: String) {
         inbox.removeAll { $0.id == id }
-        inboxStore.write(inbox)
+        related.removeValue(forKey: id)
+        memoryStore.delete(id)
     }
 
     func clearInbox() {
         inbox = []
-        inboxStore.clear()
+        related = [:]
+        memoryStore.clear()
+    }
+
+    /// Native Action Engine entry point: reminder/calendar/email for a given
+    /// inbox item. `planAction` (core) resolves the spoken due date; the
+    /// EventKit calls create real Reminders/Calendar entries.
+    func performAction(for entry: InboxEntry) async {
+        guard let planned = planAction(entry.item, Date()) else { return }
+        do {
+            switch planned.type {
+            case .reminder:
+                try await actionEngine.addReminder(
+                    title: planned.title, due: planned.start, notes: entry.item.details)
+                status = "Reminder added"
+            case .calendar:
+                try await actionEngine.addCalendarEvent(
+                    title: planned.title, start: planned.start, hasTime: planned.hasTime,
+                    notes: entry.item.details)
+                status = "Added to Calendar"
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func emailItem(_ entry: InboxEntry) {
+        actionEngine.openMailto(subject: entry.item.title, body: entry.item.details ?? "")
     }
 
     /// LLM client for cleanup/capture. `llmBaseURL` points at any
@@ -180,8 +217,10 @@ final class AppModel: ObservableObject {
             store.writeHistory(history)
 
             if !captured.isEmpty {
-                inbox = InboxStore.withCaptured(inbox, captured)
-                inboxStore.write(inbox)
+                if settings.memoryEnabled { status = "Linking related items…" }
+                let saved = await addCapturedItems(memoryStore, captured, settings)
+                inbox = saved + inbox
+                related = Self.computeRelated(memoryStore, inbox)
             }
 
             copyToClipboard(text)

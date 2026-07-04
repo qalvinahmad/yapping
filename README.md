@@ -12,14 +12,18 @@
 
 ---
 
-Yapping is a WisprFlow/SuperWhisper-style dictation tool that goes one step
-further — **Voice → Understanding → Memory**: record speech → transcribe
-(on-device AI or a cloud provider) → clean it up → copy/paste it anywhere,
-and optionally let the **Capture Engine** turn what you said into structured
+Yapping is a WisprFlow/SuperWhisper-style dictation tool that goes further —
+**Voice → Understanding → Memory → Action**: record speech → transcribe
+(on-device AI or a cloud provider) → clean it up → copy/paste it anywhere, and
+optionally let the **Capture Engine** turn what you said into structured
 tasks, ideas, reminders, and journal entries in an **AI Inbox**
 ("besok beli makanan kucing, terus kepikiran bikin startup pet tracker" →
 a `task` due *besok* + an `idea` — automatically, in every app, with
-OpenRouter or a fully local Ollama LLM).
+OpenRouter or a fully local Ollama LLM). The **Memory Engine** embeds each
+captured item and auto-links it to related earlier ones ("Related: Startup
+pet tracker"), and the **Action Engine** turns a task's due date into a real
+reminder or calendar event — native EventKit on iOS/macOS, a one-tap Google
+Calendar link elsewhere — or a ready-to-send email draft.
 
 It was designed by studying two excellent macOS-native apps —
 [Muesli](https://github.com/Muesli-HQ/muesli) (MIT, local-first) and
@@ -46,8 +50,14 @@ table shows each app's *primary* assignment. Full per-platform instructions:
 (audio-capable chat models), any OpenAI-compatible endpoint.
 **Capture Engine:** transcript → typed intents (task/idea/reminder/journal/
 note/question/shopping/event) → AI Inbox, powered by OpenRouter **or local
-Ollama** (`spec/capture-contract.md`). **Post-processing:** filler-word
-removal, personal dictionary, optional LLM cleanup + translation.
+Ollama** (`spec/capture-contract.md`). **Memory Engine:** embeds each item
+(`nomic-embed-text` via Ollama, or OpenAI) and auto-links related ones —
+stored in IndexedDB (web), `sqlite3` (Flutter), `expo-sqlite` (RN), or SQLite3
+directly (Swift). **Action Engine:** spoken dates ("besok", "Jumat", "jam 3
+sore") resolved to real reminders/calendar events — EventKit on iOS/macOS,
+Google Calendar links elsewhere — plus email drafts
+(`spec/memory-action-contract.md`). **Post-processing:** filler-word removal,
+personal dictionary, optional LLM cleanup + translation.
 **Key storage:** Keychain (Apple), Keystore/SecureStore (Android), DPAPI
 (Windows). **Desktop extras (Flutter):** global hotkey (Alt+Space) +
 auto-paste into the focused app.

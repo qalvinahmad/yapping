@@ -36,7 +36,8 @@
           "microphonePermission": "Yapping records your voice to transcribe it into text."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sqlite"
     ]
   }
 }

@@ -172,6 +172,15 @@ struct ContentView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         }
+                        actionRow(for: entry)
+                        if let related = model.related[entry.id], !related.isEmpty {
+                            HStack(spacing: 6) {
+                                Image(systemName: "link")
+                                Text("Related: " + related.map(\.title).joined(separator: ", "))
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
                     }
                     Spacer()
                     Button {
@@ -188,6 +197,36 @@ struct ContentView: View {
             }
         }
         .padding(.top, 20)
+    }
+
+    /// Native Action Engine buttons: EventKit reminder/calendar, mailto email.
+    @ViewBuilder
+    private func actionRow(for entry: InboxEntry) -> some View {
+        let planned = planAction(entry.item, Date())
+        if planned != nil || entry.item.person != nil {
+            HStack(spacing: 8) {
+                if let planned {
+                    Button {
+                        Task { await model.performAction(for: entry) }
+                    } label: {
+                        Label(
+                            planned.type == .reminder ? "Add reminder" : "Add to calendar",
+                            systemImage: planned.type == .reminder ? "bell" : "calendar")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                if entry.item.person != nil {
+                    Button {
+                        model.emailItem(entry)
+                    } label: {
+                        Label("Email", systemImage: "envelope")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
     }
 
     private var historySection: some View {

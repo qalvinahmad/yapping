@@ -60,6 +60,18 @@ struct SettingsView: View {
                         text: $settings.llmBaseURL)
                 }
 
+                Toggle(
+                    "Memory Engine — embed captured items and auto-link related ones",
+                    isOn: $settings.memoryEnabled)
+
+                if settings.memoryEnabled && settings.llmBaseURL.isEmpty
+                    && settings.provider != .openai
+                {
+                    SecureField(
+                        "OpenAI API key (embeddings fallback)",
+                        text: $settings.openaiApiKey)
+                }
+
                 Text(
                     "Keys are stored in the Keychain and sent only to the provider you pick."
                 )

@@ -6,10 +6,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:yapping_core/yapping_core.dart';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'actions.dart';
 import 'hotkey_service.dart';
-import 'inbox_store.dart';
+import 'memory_engine.dart';
+import 'memory_store.dart';
 import 'paste_service.dart';
 import 'settings_sheet.dart';
 import 'settings_store.dart';
@@ -30,10 +30,11 @@ class _HomePageState extends State<HomePage> {
   final _paste = PasteService();
 
   SettingsStore? _store;
-  InboxStore? _inboxStore;
+  MemoryStore? _memoryStore;
   AppSettings _settings = AppSettings();
   List<HistoryEntry> _history = [];
   List<InboxItem> _inbox = [];
+  Map<String, List<RelatedDisplay>> _related = {};
   Phase _phase = Phase.idle;
   String _status = '';
   String? _error;
@@ -48,16 +49,23 @@ class _HomePageState extends State<HomePage> {
   Future<void> _init() async {
     final store = await SettingsStore.load();
     final settings = await store.readSettings();
-    final inboxStore = InboxStore(await SharedPreferences.getInstance());
+    final memoryStore = await MemoryStore.open();
     setState(() {
       _store = store;
       _settings = settings;
       _history = store.readHistory();
-      _inboxStore = inboxStore;
-      _inbox = inboxStore.read();
+      _memoryStore = memoryStore;
+      _inbox = memoryStore.readAll();
+      _related = _computeRelated(memoryStore, _inbox);
     });
     await _syncHotkey();
   }
+
+  Map<String, List<RelatedDisplay>> _computeRelated(
+    MemoryStore store,
+    List<InboxItem> items,
+  ) =>
+      {for (final entry in items) entry.id: store.relatedTitles(entry.id)};
 
   Future<void> _syncHotkey() async {
     if (!HotkeyService.isSupported) return;
@@ -75,6 +83,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _hotkeys.unregisterAll();
     _recorder.dispose();
+    _memoryStore?.close();
     super.dispose();
   }
 
@@ -157,11 +166,17 @@ class _HomePageState extends State<HomePage> {
       );
       final history = [entry, ..._history];
       await _store?.writeHistory(history);
+
       var inbox = _inbox;
-      if (result.captured.isNotEmpty) {
-        inbox = InboxStore.withCaptured(_inbox, result.captured);
-        await _inboxStore?.write(inbox);
+      var related = _related;
+      final memoryStore = _memoryStore;
+      if (result.captured.isNotEmpty && memoryStore != null) {
+        if (_settings.memoryEnabled) setState(() => _status = 'Linking related items…');
+        final saved = await addCapturedItems(memoryStore, result.captured, _settings);
+        inbox = [...saved, ..._inbox];
+        related = _computeRelated(memoryStore, inbox);
       }
+
       await Clipboard.setData(ClipboardData(text: result.text));
       var status = 'Copied to clipboard';
       if (result.captured.isNotEmpty) {
@@ -175,6 +190,7 @@ class _HomePageState extends State<HomePage> {
         _result = result.text;
         _history = history;
         _inbox = inbox;
+        _related = related;
         _status = status;
       });
     } on TranscriptionException catch (e) {
@@ -300,8 +316,11 @@ class _HomePageState extends State<HomePage> {
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     tooltip: 'Clear inbox',
                     onPressed: () async {
-                      await _inboxStore?.clear();
-                      setState(() => _inbox = []);
+                      _memoryStore?.clear();
+                      setState(() {
+                        _inbox = [];
+                        _related = {};
+                      });
                     },
                   ),
                 ],
@@ -429,6 +448,9 @@ class _HomePageState extends State<HomePage> {
       if (item.mood != null) 'mood: ${item.mood}',
       ...item.tags,
     ];
+    final action = resolveAction(entry);
+    final related = _related[entry.id] ?? const [];
+
     return Card(
       margin: const EdgeInsets.only(top: 10),
       child: Padding(
@@ -438,14 +460,12 @@ class _HomePageState extends State<HomePage> {
           children: [
             Checkbox(
               value: entry.done,
-              onChanged: (value) async {
-                final next = _inbox
-                    .map((e) => e.id == entry.id
-                        ? e.copyWith(done: value ?? false)
-                        : e)
-                    .toList();
-                await _inboxStore?.write(next);
-                setState(() => _inbox = next);
+              onChanged: (value) {
+                final updated = entry.copyWith(done: value ?? false);
+                _memoryStore?.upsert(updated);
+                setState(() {
+                  _inbox = _inbox.map((e) => e.id == entry.id ? updated : e).toList();
+                });
               },
             ),
             Expanded(
@@ -485,22 +505,89 @@ class _HomePageState extends State<HomePage> {
                           )),
                     ],
                   ),
+                  if (action != null || item.person != null) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (action?.kind == ItemActionKind.reminder)
+                          _actionChip(
+                            context,
+                            Icons.notifications_none_rounded,
+                            'Add reminder',
+                            () => openGoogleCalendar(action!, details: item.details),
+                          ),
+                        if (action?.kind == ItemActionKind.calendar)
+                          _actionChip(
+                            context,
+                            Icons.event_outlined,
+                            'Add to calendar',
+                            () => openGoogleCalendar(action!, details: item.details),
+                          ),
+                        if (item.person != null)
+                          _actionChip(
+                            context,
+                            Icons.mail_outline_rounded,
+                            'Email',
+                            () => openMailto(entry),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (related.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          Icon(Icons.link_rounded,
+                              size: 14, color: theme.colorScheme.outline),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Related: ${related.map((r) => r.title).join(", ")}',
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: theme.colorScheme.outline),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
             IconButton(
               icon: const Icon(Icons.close_rounded, size: 18),
               tooltip: 'Delete item',
-              onPressed: () async {
-                final next =
-                    _inbox.where((e) => e.id != entry.id).toList();
-                await _inboxStore?.write(next);
-                setState(() => _inbox = next);
+              onPressed: () {
+                _memoryStore?.delete(entry.id);
+                setState(() {
+                  _inbox = _inbox.where((e) => e.id != entry.id).toList();
+                  _related.remove(entry.id);
+                });
               },
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _actionChip(
+    BuildContext context,
+    IconData icon,
+    String label,
+    VoidCallback onPressed,
+  ) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 15),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
     );
   }
 

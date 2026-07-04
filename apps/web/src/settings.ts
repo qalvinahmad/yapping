@@ -26,6 +26,8 @@ export interface Settings {
   captureEnabled: boolean;
   /** Optional OpenAI-compatible chat endpoint for LLM steps (e.g. Ollama). Empty = OpenRouter. */
   llmBaseUrl: string;
+  /** Memory Engine: embed captured items and auto-link related ones. */
+  memoryEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   llmCleanup: false,
   captureEnabled: false,
   llmBaseUrl: "",
+  memoryEnabled: false,
 };
 
 const STORAGE_KEY = "yapping.settings.v1";

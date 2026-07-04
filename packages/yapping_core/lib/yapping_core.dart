@@ -4,8 +4,12 @@
 library;
 
 export 'src/types.dart';
+export 'src/actions.dart';
 export 'src/capture.dart';
+export 'src/dates.dart';
+export 'src/embeddings.dart';
 export 'src/fallback.dart';
+export 'src/memory.dart';
 export 'src/postprocess.dart';
 export 'src/prompts.dart';
 export 'src/providers/openai_compatible.dart';

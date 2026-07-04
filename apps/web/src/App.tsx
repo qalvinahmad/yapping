@@ -1,7 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { CheckIcon, CopyIcon, MicIcon, SettingsIcon, StopIcon, TrashIcon } from "./icons.js";
-import { loadInbox, saveInbox, withCaptured, type InboxItem } from "./inbox.js";
+import {
+  downloadReminderIcs,
+  openGoogleCalendar,
+  openMailto,
+  resolveAction,
+} from "./actions.js";
+import {
+  clearInbox,
+  deleteInboxItem,
+  loadInboxItems,
+  relatedTitles,
+  saveInboxItem,
+  type InboxItem,
+  type RelatedDisplay,
+} from "./db.js";
+import {
+  BellIcon,
+  CalendarIcon,
+  CheckIcon,
+  CopyIcon,
+  LinkIcon,
+  MailIcon,
+  MicIcon,
+  SettingsIcon,
+  StopIcon,
+  TrashIcon,
+} from "./icons.js";
+import { addCapturedItems } from "./memoryEngine.js";
 import {
   DEFAULT_SETTINGS,
   PROVIDER_LABELS,
@@ -38,14 +64,29 @@ export default function App() {
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
-  const [inbox, setInbox] = useState<InboxItem[]>(loadInbox);
+  const [inbox, setInbox] = useState<InboxItem[]>([]);
+  const [related, setRelated] = useState<Record<string, RelatedDisplay[]>>({});
   const [showSettings, setShowSettings] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Persist outside the updaters — StrictMode double-invokes them in dev.
+  // IndexedDB is async — load once, then refresh related links whenever the
+  // inbox set changes size (new items may have linked to older ones too).
   useEffect(() => {
-    saveInbox(inbox);
-  }, [inbox]);
+    loadInboxItems().then(setInbox);
+  }, []);
+
+  useEffect(() => {
+    if (inbox.length === 0) {
+      setRelated({});
+      return;
+    }
+    void (async () => {
+      const entries = await Promise.all(
+        inbox.map(async (item) => [item.id, await relatedTitles(item.id)] as const),
+      );
+      setRelated(Object.fromEntries(entries));
+    })();
+  }, [inbox.length]);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -103,12 +144,17 @@ export default function App() {
           setResult(outcome.text);
           pushHistory(outcome.text, outcome.providerLabel);
           if (outcome.captured.length > 0) {
-            const captured = outcome.captured;
-            setInbox((prev) => withCaptured(prev, captured));
+            if (settings.memoryEnabled) setStatus("Linking related items…");
+            const saved = await addCapturedItems(outcome.captured, settings);
+            setInbox((prev) => [...saved, ...prev]);
           }
           try {
             await navigator.clipboard.writeText(outcome.text);
-            setStatus("Copied to clipboard");
+            setStatus(
+              outcome.captured.length > 0
+                ? `Copied — ${outcome.captured.length} item(s) captured to Inbox`
+                : "Copied to clipboard",
+            );
           } catch {
             setStatus("Done — copy manually below");
           }
@@ -149,6 +195,23 @@ export default function App() {
     await navigator.clipboard.writeText(result);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  };
+
+  const toggleDone = async (item: InboxItem) => {
+    const updated = { ...item, done: !item.done };
+    await saveInboxItem(updated);
+    setInbox((prev) => prev.map((entry) => (entry.id === item.id ? updated : entry)));
+  };
+
+  const deleteItem = async (id: string) => {
+    await deleteInboxItem(id);
+    setInbox((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
+  const clearAllInbox = async () => {
+    await clearInbox();
+    setInbox([]);
+    setRelated({});
   };
 
   const needsKey: Partial<Record<ProviderChoice, keyof Settings>> = {
@@ -307,6 +370,27 @@ export default function App() {
             </label>
           )}
 
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={settings.memoryEnabled}
+              onChange={(e) => updateSettings({ memoryEnabled: e.target.checked })}
+            />
+            Memory Engine — embed captured items and auto-link related ones
+          </label>
+
+          {settings.memoryEnabled && !settings.llmBaseUrl && (
+            <label>
+              OpenAI API key (embeddings fallback — used only when the LLM endpoint above is empty)
+              <input
+                type="password"
+                value={settings.openaiApiKey}
+                onChange={(e) => updateSettings({ openaiApiKey: e.target.value })}
+                placeholder="sk-…"
+              />
+            </label>
+          )}
+
           <p className="hint">
             Keys are stored only in this browser and sent only to the provider you pick.
           </p>
@@ -354,69 +438,84 @@ export default function App() {
         <section className="history inbox">
           <div className="history-header">
             <h2>AI Inbox</h2>
-            <button
-              className="ghost-button"
-              onClick={() => {
-                saveInbox([]);
-                setInbox([]);
-              }}
-              aria-label="Clear inbox"
-            >
+            <button className="ghost-button" onClick={clearAllInbox} aria-label="Clear inbox">
               <TrashIcon />
             </button>
           </div>
           <ul>
-            {inbox.map((item) => (
-              <li key={item.id} className={`card inbox-item ${item.done ? "done" : ""}`}>
-                <div className="inbox-main">
-                  <button
-                    className="check-button"
-                    aria-label={item.done ? "Mark as not done" : "Mark as done"}
-                    onClick={() =>
-                      setInbox((prev) => {
-                        const next = prev.map((entry) =>
-                          entry.id === item.id ? { ...entry, done: !entry.done } : entry,
-                        );
-                        saveInbox(next);
-                        return next;
-                      })
-                    }
-                  >
-                    {item.done ? <CheckIcon size={14} /> : null}
-                  </button>
-                  <div>
-                    <p className="inbox-title">{item.title}</p>
-                    {item.details && <p className="inbox-details">{item.details}</p>}
-                    <div className="history-meta">
-                      <span className={`tag kind-${item.kind}`}>{item.kind}</span>
-                      {item.due && <span>due: {item.due}</span>}
-                      {item.person && <span>{item.person}</span>}
-                      {item.project && <span>{item.project}</span>}
-                      {item.priority && <span>{item.priority}</span>}
-                      {item.mood && <span>mood: {item.mood}</span>}
-                      {item.tags.map((tag) => (
-                        <span key={tag} className="tag">
-                          {tag}
-                        </span>
-                      ))}
+            {inbox.map((item) => {
+              const action = resolveAction(item);
+              const itemRelated = related[item.id] ?? [];
+              return (
+                <li key={item.id} className={`card inbox-item ${item.done ? "done" : ""}`}>
+                  <div className="inbox-main">
+                    <button
+                      className="check-button"
+                      aria-label={item.done ? "Mark as not done" : "Mark as done"}
+                      onClick={() => toggleDone(item)}
+                    >
+                      {item.done ? <CheckIcon size={14} /> : null}
+                    </button>
+                    <div>
+                      <p className="inbox-title">{item.title}</p>
+                      {item.details && <p className="inbox-details">{item.details}</p>}
+                      <div className="history-meta">
+                        <span className={`tag kind-${item.kind}`}>{item.kind}</span>
+                        {item.due && <span>due: {item.due}</span>}
+                        {item.person && <span>{item.person}</span>}
+                        {item.project && <span>{item.project}</span>}
+                        {item.priority && <span>{item.priority}</span>}
+                        {item.mood && <span>mood: {item.mood}</span>}
+                        {item.tags.map((tag) => (
+                          <span key={tag} className="tag">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="inbox-actions">
+                        {action?.kind === "reminder" && (
+                          <button
+                            className="ghost-button"
+                            onClick={() => downloadReminderIcs(item, action)}
+                          >
+                            <BellIcon />
+                            <span>Add reminder</span>
+                          </button>
+                        )}
+                        {action?.kind === "calendar" && (
+                          <button
+                            className="ghost-button"
+                            onClick={() => openGoogleCalendar(action, item.details)}
+                          >
+                            <CalendarIcon />
+                            <span>Add to calendar</span>
+                          </button>
+                        )}
+                        {item.person && (
+                          <button className="ghost-button" onClick={() => openMailto(item)}>
+                            <MailIcon />
+                            <span>Email</span>
+                          </button>
+                        )}
+                      </div>
+                      {itemRelated.length > 0 && (
+                        <div className="related-row">
+                          <LinkIcon />
+                          <span>Related: {itemRelated.map((r) => r.title).join(", ")}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-                <button
-                  className="ghost-button"
-                  aria-label="Delete item"
-                  onClick={() =>
-                    setInbox((prev) => {
-                      const next = prev.filter((entry) => entry.id !== item.id);
-                      saveInbox(next);
-                      return next;
-                    })
-                  }
-                >
-                  <TrashIcon size={14} />
-                </button>
-              </li>
-            ))}
+                  <button
+                    className="ghost-button"
+                    aria-label="Delete item"
+                    onClick={() => deleteItem(item.id)}
+                  >
+                    <TrashIcon size={14} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

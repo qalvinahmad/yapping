@@ -20,6 +20,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late String _language;
   late bool _llmCleanup;
   late bool _captureEnabled;
+  late bool _memoryEnabled;
   late LocalModelChoice _localModel;
   late bool _hotkeyEnabled;
   late bool _autoPaste;
@@ -53,6 +54,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _language = s.language;
     _llmCleanup = s.llmCleanup;
     _captureEnabled = s.captureEnabled;
+    _memoryEnabled = s.memoryEnabled;
     _localModel = s.localModel;
     _hotkeyEnabled = s.hotkeyEnabled;
     _autoPaste = s.autoPaste;
@@ -64,6 +66,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _openrouterKey = TextEditingController(text: s.openrouterApiKey);
     _localServerUrl = TextEditingController(text: s.localServerUrl);
     _llmBaseUrl = TextEditingController(text: s.llmBaseUrl);
+    // Drives the conditional OpenAI-embeddings-fallback field below.
+    _llmBaseUrl.addListener(() => setState(() {}));
     _checkPasteAccess();
   }
 
@@ -96,6 +100,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
       localServerUrl: _localServerUrl.text.trim(),
       llmCleanup: _llmCleanup,
       captureEnabled: _captureEnabled,
+      memoryEnabled: _memoryEnabled,
       llmBaseUrl: _llmBaseUrl.text.trim(),
       localModel: _localModel,
       hotkeyEnabled: _hotkeyEnabled,
@@ -226,6 +231,22 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 'LLM endpoint (optional, e.g. Ollama)',
                 hint: 'http://localhost:11434/v1 — empty = OpenRouter',
                 obscure: false,
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Memory Engine'),
+              subtitle: const Text(
+                  'Embed captured items and auto-link related ones'),
+              value: _memoryEnabled,
+              onChanged: (value) => setState(() => _memoryEnabled = value),
+            ),
+            if (_memoryEnabled &&
+                _llmBaseUrl.text.trim().isEmpty &&
+                _provider != ProviderChoice.openai)
+              _keyField(
+                _openaiKey,
+                'OpenAI API key (embeddings fallback)',
+                hint: 'sk-… — used only when the LLM endpoint above is empty',
               ),
             if (HotkeyService.isSupported) ...[
               _sectionLabel(theme, 'DESKTOP'),

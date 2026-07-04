@@ -57,6 +57,30 @@ export {
 } from "./capture.js";
 
 export {
+  EMBEDDINGS_PRESETS,
+  EmbeddingsClient,
+  embeddingText,
+  type EmbeddingsConfig,
+} from "./embeddings.js";
+
+export {
+  cosineSimilarity,
+  findRelated,
+  type RelatedItem,
+  type VectorCandidate,
+} from "./memory.js";
+
+export { resolveSpokenDate, type ResolvedDate } from "./dates.js";
+
+export {
+  buildGoogleCalendarUrl,
+  buildIcsEvent,
+  buildMailtoUrl,
+  planAction,
+  type PlannedAction,
+} from "./actions.js";
+
+export {
   CAPTURE_SYSTEM_PROMPT,
   CLEANUP_SYSTEM_PROMPT,
   SUMMARY_SYSTEM_PROMPT,

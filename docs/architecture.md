@@ -1,14 +1,20 @@
 # Yapping architecture
 
-Yapping is a cross-platform dictation + voice-capture app: record speech, transcribe
-with local AI or a cloud provider, clean the text up, then **understand** it — the
-Capture Engine turns transcripts into structured intents (tasks, ideas, journal,
-reminders) in an AI Inbox. One product, five ecosystems, three shared cores.
+Yapping is a cross-platform dictation + second-brain app: record speech, transcribe
+with local AI or a cloud provider, clean the text up, **understand** it (Capture
+Engine → typed intents), **remember** it (Memory Engine → embeddings + auto-link),
+and **act** on it (Action Engine → real reminders/calendar/email). One product, five
+ecosystems, three shared cores.
 
 ```
-Mic → Whisper (local/cloud) → transcript → post-process → LLM capture → AI Inbox
-                                              ↓
-                                      clipboard / auto-paste
+Mic → Whisper (local/cloud) → transcript → post-process → LLM capture
+                                                               ↓
+                                                     CapturedItem[] → AI Inbox
+                                                               ↓                 ↓
+                                            embed + auto-link (Memory)   plan + do (Action)
+                                                               ↓                 ↓
+                                                     "Related: …" chip    reminder / calendar
+                                                                          / email
 ```
 
 ## The reuse model
@@ -73,7 +79,17 @@ whisper.rn local mode works in a dev build. See `docs/platform-guide.md`.
    these in the AI Inbox.
 6. **LLM utilities** — `complete()` (generic), `cleanup()`, `translate()`,
    `summarize()` on the OpenRouter client.
-7. **Prompts** — one set in `spec/prompts/`, embedded verbatim in all cores.
+7. **Memory Engine** (`spec/memory-action-contract.md`) — `EmbeddingsClient`
+   (OpenAI-compatible `/embeddings`, keyless against local Ollama) +
+   `cosineSimilarity`/`findRelated` for auto-linking new captures to related
+   earlier ones. Storage (IndexedDB / sqlite3 / expo-sqlite / SQLite3 C API)
+   is app-side; the ranking math is shared.
+8. **Action Engine** (same spec) — `resolveSpokenDate` turns "besok"/"Jumat"/
+   "jam 3 sore" into a real `Date`; `planAction` decides reminder vs. calendar
+   vs. nothing per `CapturedKind`; `buildGoogleCalendarUrl`/`buildMailtoUrl`/
+   `buildIcsEvent` are the portable artifacts apps hand to the OS. The Swift
+   app additionally uses EventKit directly for real Reminders/Calendar entries.
+9. **Prompts** — one set in `spec/prompts/`, embedded verbatim in all cores.
 
 ## What stays per-app (thin platform layer)
 
@@ -85,6 +101,8 @@ whisper.rn local mode works in a dev build. See `docs/platform-guide.md`.
 | Other settings | `localStorage` | `AsyncStorage` | `shared_preferences` | `UserDefaults` |
 | Output | clipboard API | clipboard | clipboard + auto-paste | NSPasteboard/UIPasteboard |
 | Hotkey | in-page key hold | n/a (foreground app) | ✅ `hotkey_manager` (Alt+Space) | roadmap (`RegisterEventHotKey`) |
+| Memory store | IndexedDB | `expo-sqlite` | `sqlite3` (FFI) | SQLite3 C API |
+| Action Engine | Google Calendar URL + `.ics` download + mailto | Google Calendar URL + mailto (`Linking`) | Google Calendar URL + mailto (`url_launcher`) | ✅ native EventKit reminders/events + mailto |
 
 ## Security rules (non-negotiable)
 

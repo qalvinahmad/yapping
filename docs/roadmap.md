@@ -49,15 +49,29 @@
 - [ ] Voice commands routed from capture kinds ("cari catatan…" → search)
 - [ ] Translation UI (cores already ship `translate()`)
 
-## v0.5 — Memory & Action Engine (the second-brain layer)
+## v0.5 — Memory & Action Engine (the second-brain layer, shipped)
 
-- [ ] Structured store upgrade: SQLite (sqflite / GRDB / IndexedDB) replacing
-      the JSON inbox stores
-- [ ] Embeddings via OpenAI-compatible `/embeddings` (Ollama: nomic-embed /
-      bge-m3) + local vector search — semantic recall over the inbox
-- [ ] Auto-linking new captures to related old ones (knowledge graph v1)
-- [ ] Action engine: reminders/calendar per platform (EventKit, Android
-      intents, Windows notifications), email drafts
+- [x] `spec/memory-action-contract.md` — embeddings API, cosine/`findRelated`,
+      `resolveSpokenDate` (id+en: besok/lusa/weekdays/jam N/HH:MM), `planAction`,
+      Google Calendar URL / mailto / ICS builders — shared fixtures in all 3 cores
+- [x] `EmbeddingsClient` in all three cores — OpenAI-compatible `/embeddings`,
+      keyless against local Ollama (`nomic-embed-text`), OpenAI as cloud fallback
+- [x] Structured store upgrade, one per platform (no shared library — each
+      platform's native SQL/KV store was the pragmatic choice):
+      **web** → IndexedDB (`memory_items`/`memory_links` object stores),
+      **Flutter** → `sqlite3` + `sqlite3_flutter_libs` (all platforms via FFI),
+      **RN** → `expo-sqlite`, **Swift** → SQLite3 C API directly (no package).
+      Each store migrates the v0.3 JSON inbox on first open.
+- [x] Auto-linking: on capture, embed the item, `findRelated()` against stored
+      vectors (threshold 0.6, top 3), persist as undirected links, display as
+      "Related: …" under each inbox item in all four apps
+- [x] Action Engine, per platform:
+      **Swift** → real EventKit reminders/calendar events (`ActionEngine.swift`,
+      handles iOS 16/macOS 13 legacy + iOS 17/macOS 14 FullAccess permission APIs)
+      plus mailto; **web/Flutter/RN** → Google Calendar prefilled-event URL
+      (portable without extra native permissions) plus mailto; web additionally
+      offers a downloadable `.ics` for the "reminder" action.
+- [x] Settings: "Memory Engine" toggle + OpenAI-key fallback field in all four apps
 
 ## v0.6 — desktop power features (Swift macOS app)
 

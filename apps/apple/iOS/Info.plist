@@ -20,8 +20,16 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Yapping adds calendar events you dictate.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Yapping adds calendar events you dictate.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Yapping records your voice to transcribe it into text.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Yapping adds reminders for tasks you dictate.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Yapping adds reminders for tasks you dictate.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

@@ -37,6 +37,11 @@ targets:
       properties:
         CFBundleDisplayName: Yapping
         NSMicrophoneUsageDescription: Yapping records your voice to transcribe it into text.
+        # Action Engine (EventKit): legacy keys for macOS 13, FullAccess keys for macOS 14+.
+        NSRemindersUsageDescription: Yapping adds reminders for tasks you dictate.
+        NSRemindersFullAccessUsageDescription: Yapping adds reminders for tasks you dictate.
+        NSCalendarsUsageDescription: Yapping adds calendar events you dictate.
+        NSCalendarsFullAccessUsageDescription: Yapping adds calendar events you dictate.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: works.yapping.mac
@@ -53,6 +58,11 @@ targets:
       properties:
         CFBundleDisplayName: Yapping
         NSMicrophoneUsageDescription: Yapping records your voice to transcribe it into text.
+        # Action Engine (EventKit): legacy keys for iOS 16, FullAccess keys for iOS 17+.
+        NSRemindersUsageDescription: Yapping adds reminders for tasks you dictate.
+        NSRemindersFullAccessUsageDescription: Yapping adds reminders for tasks you dictate.
+        NSCalendarsUsageDescription: Yapping adds calendar events you dictate.
+        NSCalendarsFullAccessUsageDescription: Yapping adds calendar events you dictate.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
