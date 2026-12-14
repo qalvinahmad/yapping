@@ -71,13 +71,12 @@ jobs:
   mobile-rn:
     name: React Native typecheck
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npx tsc --noEmit
+      # The app takes its types from the built core.
+      - run: npm ci && npm run build -w @yapping/core
+      - run: npm install && npx tsc --noEmit
+        working-directory: apps/mobile
