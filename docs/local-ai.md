@@ -53,14 +53,15 @@ LINEARPCM; **Android is blocked** on a WAV/PCM recorder (expo-audio's
 MediaRecorder can't produce WAV) — tracked in the roadmap. On Android use a
 cloud provider or the Flutter app.
 
-### iOS / macOS (Swift) — WhisperKit (roadmap adapter)
+### iOS / macOS (Swift) — Apple Speech (shipped)
 
-The natural on-device path for `apps/apple` is
-[WhisperKit](https://github.com/argmaxinc/WhisperKit) (MIT, CoreML/ANE — the
-same engine Muesli uses). Wrap it as an `SttProvider`:
-`transcribe()` → `WhisperKit.transcribe(audioPath:)`, register it in
-`AppModel.buildProvider()`. Until then, the macOS app's local path is the
-**Local server** preset above.
+The default provider in `apps/apple`; needs no key. On macOS/iOS 26+ it runs on-device
+for every language whose model is installed. Otherwise it falls back to
+`SFSpeechRecognizer`, which **sends audio to Apple** for languages without on-device
+support. Implementation: `YappingPlatform/AppleSpeechStt.swift`.
+
+For guaranteed local processing on macOS, use the **Local server** preset above.
+[WhisperKit](https://github.com/argmaxinc/WhisperKit) remains a roadmap adapter.
 
 ### LLM cleanup, locally
 

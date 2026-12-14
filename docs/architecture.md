@@ -47,8 +47,8 @@ touches hardware (mic, hotkeys, clipboard, filesystem) stays thin and per-app.
 
 | Ecosystem | Primary app | UI | Local AI | Cloud STT |
 |---|---|---|---|---|
-| **iOS** | `apps/apple` | Swift/SwiftUI | WhisperKit (roadmap adapter) | ✅ |
-| **macOS** | `apps/apple` | Swift/SwiftUI | local whisper server; WhisperKit roadmap | ✅ |
+| **iOS** | `apps/apple` | Swift/SwiftUI | Apple Speech (on-device on iOS 26+); WhisperKit roadmap | ✅ |
+| **macOS** | `apps/apple` | Swift/SwiftUI | Apple Speech (on-device on macOS 26+), local whisper server; WhisperKit roadmap | ✅ |
 | **Web** | `apps/web` | React `.tsx` | transformers.js (WASM/WebGPU) | ✅ |
 | **Android** | `apps/mobile` | React Native | cloud today; whisper.rn blocked on WAV recorder | ✅ |
 | **Windows/Linux** | `apps/flutter_app` | Flutter | whisper.cpp FFI (`whisper_ggml`) + local server | ✅ |
@@ -96,13 +96,16 @@ whisper.rn local mode works in a dev build. See `docs/platform-guide.md`.
 | Concern | Web | Expo RN | Flutter | Swift (apple) |
 |---|---|---|---|---|
 | Recording | `MediaRecorder` | `expo-audio` | `record` plugin | `AVAudioRecorder` |
-| Local ASR | transformers.js | `whisper.rn` (iOS dev build) | `whisper_ggml` (FFI) | local server; WhisperKit roadmap |
+| Local ASR | transformers.js | `whisper.rn` (iOS dev build) | `whisper_ggml` (FFI) | Apple Speech, local server; WhisperKit roadmap |
 | Key storage | `localStorage` | `expo-secure-store` | `flutter_secure_storage` | Keychain |
 | Other settings | `localStorage` | `AsyncStorage` | `shared_preferences` | `UserDefaults` |
-| Output | clipboard API | clipboard | clipboard + auto-paste | NSPasteboard/UIPasteboard |
-| Hotkey | in-page key hold | n/a (foreground app) | ✅ `hotkey_manager` (Alt+Space) | roadmap (`RegisterEventHotKey`) |
+| Output | clipboard API | clipboard | clipboard + auto-paste | pasteboard; auto-paste on macOS |
+| Hotkey | in-page key hold | n/a (foreground app) | ✅ `hotkey_manager` (Alt+Space) | ✅ macOS: `RegisterEventHotKey` (⌥Space), floating status pill |
 | Memory store | IndexedDB | `expo-sqlite` | `sqlite3` (FFI) | SQLite3 C API |
 | Action Engine | Google Calendar URL + `.ics` download + mailto | Google Calendar URL + mailto (`Linking`) | Google Calendar URL + mailto (`url_launcher`) | ✅ native EventKit reminders/events + mailto |
+
+On Apple platforms the hardware code is its own library, `YappingPlatform` (recorder, Apple
+Speech, hotkey, auto-paste), next to `YappingCore` in the same Swift package.
 
 ## Security rules (non-negotiable)
 

@@ -46,7 +46,7 @@
       translation as the primary text with "Original: …" below it, and the
       translated text — not the raw transcript — is what gets copied/pasted.
       No core changes needed, purely app-layer wiring.
-- [ ] Personal dictionary UI in all apps (cores already implement the engine)
+- [ ] Personal dictionary UI in all apps (done in the Swift app; cores already implement the engine)
 - [ ] Press-and-hold vs toggle recording modes everywhere
 - [ ] Provider fallback UI (orchestrators are done; expose secondary picker)
 - [ ] History: favorites + 30-day retention (OpenWispher pattern)
@@ -89,9 +89,12 @@
 
 ## v0.6 — desktop power features (Swift macOS app)
 
-- [ ] Global hotkey (`RegisterEventHotKey`) + Escape-to-cancel
-- [ ] Auto-paste via CGEvent + Accessibility permission flow
-- [ ] Menu-bar mode + notch-style status overlay
+- [x] Global hotkey (`RegisterEventHotKey`): tap or hold, Escape to cancel, three presets
+- [x] Auto-paste via CGEvent + Accessibility permission flow
+- [x] Floating status pill (`StatusPill.swift`)
+- [x] Apple Speech provider, on-device on macOS/iOS 26+
+- [ ] Free choice of shortcut (today: ⌥Space, ⌃⌥Space or ⇧⌥Space)
+- [ ] Menu-bar mode
 - [ ] `yapping-cli` with Muesli's JSON envelope (`{ok, command, data|error, meta}`)
 
 ## v1.0 — release

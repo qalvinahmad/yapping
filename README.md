@@ -1,163 +1,206 @@
+<p align="center"><img src="assets/icon/icon.svg" width="96" alt="" /></p>
+
 <h1 align="center">Yapping</h1>
 
 <p align="center">
-  <strong>Open-source cross-platform dictation</strong><br>
-  Speak anywhere · Local AI or bring-your-own-key cloud · One spec, five ecosystems
+  <strong>Speak anywhere. Get clean text, tasks and reminders back.</strong><br>
+  Open-source dictation for six platforms, on local AI or your own API key.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" />
-  <img src="https://img.shields.io/badge/platforms-Android%20·%20iOS%20·%20Web%20·%20Windows%20·%20macOS-lightgrey" alt="Platforms" />
+  <a href="https://yapping-phi.vercel.app"><strong>Website</strong></a> ·
+  <a href="https://yapping-phi.vercel.app/app/"><strong>Try it in your browser</strong></a> ·
+  <a href="CONTRIBUTING.md"><strong>Contribute</strong></a>
 </p>
 
----
+<p align="center">
+  <a href="https://yapping-phi.vercel.app"><img src="apps/landing/public/og.jpg" width="760" alt="The Yapping website: a person talking on a hillside at sunset, with a rainbow ribbon behind them" /></a>
+</p>
 
-Yapping is a WisprFlow/SuperWhisper-style dictation tool that goes further —
-**Voice → Understanding → Memory → Action**: record speech → transcribe
-(on-device AI or a cloud provider) → clean it up → copy/paste it anywhere, and
-optionally let the **Capture Engine** turn what you said into structured
-tasks, ideas, reminders, and journal entries in an **AI Inbox**
-("besok beli makanan kucing, terus kepikiran bikin startup pet tracker" →
-a `task` due *besok* + an `idea` — automatically, in every app, with
-OpenRouter or a fully local Ollama LLM). The **Memory Engine** embeds each
-captured item and auto-links it to related earlier ones ("Related: Startup
-pet tracker"), and the **Action Engine** turns a task's due date into a real
-reminder or calendar event — native EventKit on iOS/macOS, a one-tap Google
-Calendar link elsewhere — or a ready-to-send email draft.
+<p align="center">
+  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20iOS%20%7C%20Android%20%7C%20Web%20%7C%20Windows%20%7C%20Linux-5a5fcf" alt="Platforms: macOS, iOS, Android, Web, Windows, Linux" />
+  <img src="https://img.shields.io/badge/cores-TypeScript%20%7C%20Dart%20%7C%20Swift-24252d" alt="Cores: TypeScript, Dart, Swift" />
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" />
+</p>
 
-It was designed by studying two excellent macOS-native apps —
-[Muesli](https://github.com/Muesli-HQ/muesli) (MIT, local-first) and
-[OpenWispher](https://github.com/maker-or/openwispher) (cloud STT) — and
-re-expressing their best ideas as a platform-neutral spec implemented in
-TypeScript and Dart. See [docs/reference-muesli.md](docs/reference-muesli.md) and
-[docs/reference-openwispher.md](docs/reference-openwispher.md).
+<p align="center">
+  <img src="docs/media/macos-pill.gif" width="760" alt="macOS app: the floating pill shows a live waveform while recording, then Transcribing, then Copied with two items sent to the AI Inbox" />
+</p>
 
-## Ecosystem coverage — native-first, one spec
+Press a shortcut in any app and talk. Yapping transcribes your speech, removes the
+"um"s, and puts the text on your clipboard. Turn on AI Capture and it also
+understands what you said: *"send the report to Sarah tomorrow at 3 pm, and I have an
+idea for a pet tracker"* becomes a task with a due date plus a separate idea.
 
-| Platform | App | UI toolkit | Core | Local AI |
-|---|---|---|---|---|
-| iOS | `apps/apple` | **Swift + SwiftUI** | `YappingCore` (Swift) | WhisperKit (roadmap) |
-| macOS | `apps/apple` | **Swift + SwiftUI** | `YappingCore` (Swift) | ✅ local whisper server |
-| Web | `apps/web` | **React `.tsx`** | `@yapping/core` (TS) | ✅ transformers.js in-browser |
-| Android | `apps/mobile` | **React Native (Expo)** | `@yapping/core` (TS) | cloud today (see roadmap) |
-| Windows / Linux | `apps/flutter_app` | **Flutter** | `yapping_core` (Dart) | ✅ whisper.cpp FFI + local server |
+It handles mixed Indonesian and English, including spoken times such as
+"besok jam setengah 4 sore".
 
-The Flutter app also runs on Android/iOS/macOS, and the RN app on iOS — the
-table shows each app's *primary* assignment. Full per-platform instructions:
-[docs/platform-guide.md](docs/platform-guide.md).
+## Features
 
-**Cloud providers (BYOK):** Groq (Whisper), Deepgram, ElevenLabs, OpenRouter
-(audio-capable chat models), any OpenAI-compatible endpoint.
-**Capture Engine:** transcript → typed intents (task/idea/reminder/journal/
-note/question/shopping/event) → AI Inbox, powered by OpenRouter **or local
-Ollama** (`spec/capture-contract.md`). **Memory Engine:** embeds each item
-(`nomic-embed-text` via Ollama, or OpenAI) and auto-links related ones —
-stored in IndexedDB (web), `sqlite3` (Flutter), `expo-sqlite` (RN), or SQLite3
-directly (Swift). **Action Engine:** spoken dates ("besok", "Jumat", "jam 3
-sore") resolved to real reminders/calendar events — EventKit on iOS/macOS,
-Google Calendar links elsewhere — plus email drafts
-(`spec/memory-action-contract.md`). **Post-processing:** filler-word removal,
-personal dictionary, optional LLM cleanup + translation.
-**Key storage:** Keychain (Apple), Keystore/SecureStore (Android), DPAPI
-(Windows). **Desktop extras (Flutter):** global hotkey (Alt+Space) +
-auto-paste into the focused app.
+| | |
+|---|---|
+| **Floating status pill** (macOS) | Waveform, timer, Cancel and Finish on top of any app, without stealing focus |
+| **Global shortcut** (macOS, Windows, Linux) | Tap to start and stop. On macOS you can also hold to talk, and Esc cancels |
+| **Local or cloud speech-to-text** | Apple Speech, in-browser Whisper, whisper.cpp, Groq, OpenAI, Deepgram, ElevenLabs, OpenRouter |
+| **Clean-up** | Removes filler words, with an optional LLM polish; personal dictionary on iOS and macOS |
+| **AI Capture → Inbox** | Splits speech into tasks, ideas, reminders, events, notes and more |
+| **Memory** | Links new items to related older ones using embeddings |
+| **Actions** | Turns spoken dates into reminders, calendar events and email drafts |
+| **Instant translation** | Copies the translation and keeps the original next to it |
+| **Voice commands** | "tambah tugas…", "cari…", "ringkas", or "add task…", "search for…", "summarize" |
 
-## Repository layout
+### Preview
 
-```
-yapping/
-├── spec/                    # ⭐ source of truth: provider contract + shared prompts
-├── packages/
-│   ├── core/                # @yapping/core — TypeScript (web, React Native, Node)
-│   ├── yapping_core/        # Dart implementation (Flutter)
-│   └── YappingCore/         # Swift package (iOS, macOS)
-├── apps/
-│   ├── apple/               # SwiftUI app — iOS + macOS targets (XcodeGen)
-│   ├── web/                 # React + Vite (Web)
-│   ├── mobile/              # Expo React Native (Android-first)
-│   └── flutter_app/         # Flutter (Windows/Linux-first, runs everywhere)
-├── docs/                    # platform guide, architecture, providers, local AI, references
-├── muesli-main/             # reference repo (MIT) — not part of the Yapping source tree
-└── openwispher-main/        # reference repo (NO LICENSE — do not copy code from it)
+<p align="center">
+  <img src="docs/media/web-demo.gif" width="560" alt="Web app: dictating, translating, capturing items to the inbox, linking related items and searching by voice" />
+</p>
+
+| Capture and translate | Memory links related items |
+|---|---|
+| <img src="docs/media/web-capture.png" alt="A dictation translated to Indonesian, with a task and an idea in the inbox" /> | <img src="docs/media/web-memory.png" alt="A new event linked to the earlier pet tracker idea" /> |
+| **Search by voice** | **macOS settings** |
+| <img src="docs/media/web-command.png" alt="Inbox filtered by the voice command: search for pet tracker" /> | <img src="docs/media/macos-settings.png" alt="macOS settings window" /> |
+
+<sub>These are recordings of the real apps. No API key was used: LLM replies come from a
+[scripted mock server](tools/mock-ai/server.mjs), and so do the web transcripts. The macOS
+transcript is real on-device Apple Speech, fed a synthesized voice.
+[How they are recorded](docs/testing.md#demo-recordings).</sub>
+
+## Try it in two minutes
+
+The quickest way is the [hosted web app](https://yapping-phi.vercel.app/app/). To run it yourself you need Node 22.23
+or newer, and no API key.
+
+```bash
+npm install
+npm run build
+npm run dev -w yapping-web        # http://localhost:5173
 ```
 
-The two `*-main/` folders are vendored reference material and are excluded from git
-(see `.gitignore`) — clone them from upstream if you want them.
+The default provider runs Whisper inside your browser. The first dictation downloads the
+model; after that it is cached.
 
-## Quick start
+To try Capture, Memory, translation and voice commands without a key, run
+`npm run mock-ai` in a second terminal. In Settings choose **Local server**, then set both
+the server URL and the LLM endpoint to `http://127.0.0.1:8090/v1`. The replies are
+scripted, so what you say does not matter.
 
-### iOS / macOS (Swift)
+<details>
+<summary><b>macOS and iOS</b> (Swift)</summary>
 
 ```bash
 brew install xcodegen
 cd apps/apple && xcodegen generate && open Yapping.xcodeproj
-# schemes: Yapping-macOS, Yapping-iOS
 ```
 
-### Web
+Run the `Yapping-macOS` or `Yapping-iOS` scheme. On macOS, press **⌥Space** in any app.
+If the pill does not appear, see [troubleshooting](apps/apple/README.md#troubleshooting).
+</details>
 
-```bash
-npm install
-npm run build -w @yapping/core
-npm run dev -w yapping-web        # http://localhost:5173
-```
-
-Pick **Local (in-browser)** for zero-key on-device Whisper, or enter a Groq /
-Deepgram / ElevenLabs / OpenRouter key in Settings.
-
-### Windows / Linux (Flutter — also runs on Android/iOS/macOS)
+<details>
+<summary><b>Windows and Linux</b> (Flutter)</summary>
 
 ```bash
 cd apps/flutter_app
 flutter pub get
-flutter run                        # pick a device: windows / linux / android / ios / macos
+flutter run -d windows            # or linux, macos, android
 ```
+</details>
 
-### Android (React Native)
+<details>
+<summary><b>Android</b> (React Native)</summary>
 
 ```bash
-npm install && npm run build -w @yapping/core   # once, at the repo root
-cd apps/mobile
-npm install
-npx expo start
+npm install && npm run build -w @yapping/core
+cd apps/mobile && npm install && npx expo start
+```
+</details>
+
+## How it works
+
+Each platform has a native app. The logic they share is written down once in
+[`spec/`](spec/) and implemented three times, and all three test suites assert the same
+fixtures so the versions cannot drift apart.
+
+```mermaid
+flowchart LR
+  mic[Microphone] --> stt[Speech-to-text]
+  stt --> cmd{Voice command?}
+  cmd -- yes --> run[Add task, search or summarize]
+  cmd -- no --> clean[Clean-up]
+  clean --> out[Clipboard or focused app]
+  clean --> cap[AI Capture]
+  cap --> inbox[(AI Inbox)]
+  inbox --> mem[Memory links]
+  inbox --> act[Reminder, calendar, email]
 ```
 
-### Local AI on desktop
+| Platform | App | Core | Local speech-to-text |
+|---|---|---|---|
+| macOS, iOS | [`apps/apple`](apps/apple), SwiftUI | [`YappingCore`](packages/YappingCore), Swift | Apple Speech, local server |
+| Web | [`apps/web`](apps/web), React | [`@yapping/core`](packages/core), TypeScript | Whisper in the browser |
+| Android | [`apps/mobile`](apps/mobile), React Native | [`@yapping/core`](packages/core), TypeScript | Cloud only for now |
+| Windows, Linux | [`apps/flutter_app`](apps/flutter_app), Flutter | [`yapping_core`](packages/yapping_core), Dart | whisper.cpp, local server |
 
-```bash
-whisper-server -m ggml-base.bin --port 8080
-# then choose the "Local server" preset in any app's settings
-```
+The [website](apps/landing) is built with Astro; its ribbon is a small WebGL shader.
 
-More: [docs/platform-guide.md](docs/platform-guide.md) ·
-[docs/local-ai.md](docs/local-ai.md) · [docs/providers.md](docs/providers.md) ·
-[docs/architecture.md](docs/architecture.md) · [docs/roadmap.md](docs/roadmap.md)
+### Decisions worth a look
 
-## Security
+- **Three cores instead of one shared binary.** Each core is under 1,500 lines of
+  HTTP and text handling; a native library bridge would cost more than it saves.
+  [Reasoning](docs/architecture.md#why-three-cores-instead-of-one)
+- **A dictation is never lost.** If an LLM step fails, you still get the text from the step before it.
+- **The pill never takes focus.** It is a non-activating panel, so the app you were typing in
+  stays active. [Code](apps/apple/Shared/StatusPill.swift)
+- **Dates are computed, not guessed.** The LLM only quotes what you said ("besok jam 3 sore");
+  tested code turns it into a date. [Contract](spec/memory-action-contract.md)
 
-- **BYOK only.** API keys live on your device, entered by you, sent only to the
-  provider you chose. Nothing is bundled, proxied, or logged.
-- No analytics, no telemetry.
-- Local modes (web transformers.js, desktop whisper server, Ollama cleanup) work
-  fully offline after the first model download.
+## Tests
+
+| Suite | Tests | Command |
+|---|---|---|
+| TypeScript core | 55 | `npm test` |
+| Dart core | 52 | `cd packages/yapping_core && dart test` |
+| Swift core and platform | 56 | `cd packages/YappingCore && swift test` |
+| Web end-to-end, real Chrome | 8 | `npm run test:e2e` |
+| Website, real Chrome | 7 | `npm run test:site` |
+| Flutter app | 2 | `cd apps/flutter_app && flutter test` |
+
+CI runs these on every pull request, builds the macOS app and type-checks the React Native
+app. [What is covered, and what is not](docs/testing.md).
+
+## Privacy
+
+Your keys stay on your device and go only to the provider you pick. There is no
+analytics, and no Yapping server ever receives your recordings. On the web, keys sit in the browser's `localStorage`,
+because browsers have no system keychain.
+
+With in-browser Whisper, whisper.cpp or a local server, audio stays on your machine.
+Apple Speech runs on-device when the language model is installed; otherwise Apple
+processes the audio.
+
+## Documentation
+
+[Architecture](docs/architecture.md) ·
+[Platform guide](docs/platform-guide.md) ·
+[Providers](docs/providers.md) ·
+[Local AI](docs/local-ai.md) ·
+[Testing and demos](docs/testing.md) ·
+[Roadmap](docs/roadmap.md) ·
+[Contributing](CONTRIBUTING.md)
+
+## Credits
+
+The design draws on two macOS apps: [Muesli](https://github.com/Muesli-HQ/muesli) (MIT) for
+the local-first pipeline, and [OpenWispher](https://github.com/maker-or/openwispher) for the
+provider fallback policy (ideas only, no code). Local speech-to-text runs on
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) and
+[transformers.js](https://github.com/huggingface/transformers.js).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The golden rule: `spec/` first, then the
-three cores (TS, Dart, Swift), then apps. CI runs the TS, Dart, and Swift test
-suites plus Flutter analyze and the RN typecheck on every PR.
+Contributions are welcome, also if you only know one of the languages here. Start with the
+[contributing guide](CONTRIBUTING.md). Please follow the [code of conduct](CODE_OF_CONDUCT.md)
+and report security problems [privately](SECURITY.md).
 
-## Acknowledgements
-
-- [Muesli](https://github.com/Muesli-HQ/muesli) (MIT) — local-first architecture,
-  post-processing pipeline, model-catalog-as-data, JSON CLI contract.
-- [OpenWispher](https://github.com/maker-or/openwispher) — provider abstraction and
-  fallback policy (studied as inspiration only; no code reused — the repo has no license).
-- [whisper.cpp](https://github.com/ggml-org/whisper.cpp),
-  [transformers.js](https://github.com/huggingface/transformers.js),
-  [OpenRouter](https://openrouter.ai) — the engines that make the portable local/cloud
-  story possible.
-
-## License
-
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 Alvin Ahmad

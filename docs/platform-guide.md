@@ -16,8 +16,8 @@ packages that implement the same `spec/provider-contract.md`.
 
 | Platform | App | Language/UI | Core | Local AI path |
 |---|---|---|---|---|
-| **iOS** | `apps/apple` | Swift + SwiftUI | `YappingCore` | WhisperKit (roadmap adapter) |
-| **macOS** | `apps/apple` | Swift + SwiftUI | `YappingCore` | local whisper server today; WhisperKit roadmap |
+| **iOS** | `apps/apple` | Swift + SwiftUI | `YappingCore` | ✅ Apple Speech (iOS 26+); WhisperKit roadmap |
+| **macOS** | `apps/apple` | Swift + SwiftUI | `YappingCore` | ✅ Apple Speech (macOS 26+) + local server; WhisperKit roadmap |
 | **Web** | `apps/web` | React `.tsx` | `@yapping/core` | ✅ transformers.js in-browser |
 | **Android** | `apps/mobile` | React Native (Expo) | `@yapping/core` | cloud today; wav-recorder + whisper.rn roadmap |
 | **Windows / Linux** | `apps/flutter_app` | Flutter | `yapping_core` | ✅ whisper_ggml FFI + local server |
@@ -50,11 +50,10 @@ let result = try await transcribeWithFallback(
 let clean = try await postProcess(result.text, llm: openRouterClient)
 ```
 
-Platform-specific bits you own per-app: recording (AVAudioRecorder),
-Keychain, clipboard, hotkeys. `apps/apple/Shared/` shows the reference wiring.
-Desktop power features (global hotkey via `RegisterEventHotKey`, CGEvent
-auto-paste, notch overlay) — study `muesli-main/` (MIT) for patterns;
-never copy from `openwispher-main/` (no license).
+For the hardware side, add the `YappingPlatform` product from the same package:
+`VoiceRecorder`, `AppleSpeechStt`, `DictationHotKey` and `TextInserter`.
+Keychain, clipboard and the status pill stay in the app; `apps/apple/Shared/`
+shows the reference wiring.
 
 ## Web — React `.tsx` (`apps/web` + `packages/core`)
 

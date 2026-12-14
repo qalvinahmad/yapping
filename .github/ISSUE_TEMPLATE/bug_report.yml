@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - Web
+        - macOS (Swift)
+        - iOS (Swift)
+        - Android (React Native)
+        - Windows (Flutter)
+        - Linux (Flutter)
+        - Landing page
+        - Core package or other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Choose provider …
+        2. Record "…"
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Speech provider and model
+      placeholder: Whisper in the browser, Apple Speech, Groq whisper-large-v3 …
+  - type: input
+    id: system
+    attributes:
+      label: Device, system and browser versions
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or screenshot
+      description: Remove API keys and private transcripts first.
