@@ -110,4 +110,21 @@ void main() {
     expect(ics, contains('SUMMARY:Standup\r\n'));
     expect(ics, endsWith('END:VCALENDAR\r\n'));
   });
+
+  test('spoken time periods', () {
+    final cases = {
+      'jam 3 siang': DateTime(2026, 7, 3, 15),
+      'jam 3.30 sore': DateTime(2026, 7, 3, 15, 30),
+      'jam setengah 4 sore': DateTime(2026, 7, 3, 15, 30),
+      'jam 2 malam': DateTime(2026, 7, 3, 2),
+      'jam 12 malam': DateTime(2026, 7, 4),
+      '3:30 pm': DateTime(2026, 7, 3, 15, 30),
+      'pukul 15.00': DateTime(2026, 7, 3, 15),
+    };
+    cases.forEach((phrase, expected) {
+      final resolved = resolveSpokenDate(phrase, now);
+      expect(resolved?.date, expected, reason: phrase);
+      expect(resolved?.hasTime, isTrue, reason: phrase);
+    });
+  });
 }

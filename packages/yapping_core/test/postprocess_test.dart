@@ -76,4 +76,23 @@ void main() {
   test('postProcess without llm is fully offline', () async {
     expect(await postProcess('uh hello'), 'hello');
   });
+
+  test('strips Indonesian fillers', () {
+    expect(removeFillerWords('ehm, saya eee mau pulang'), 'saya mau pulang');
+  });
+
+  test('a failed or empty cleanup keeps the dictation', () async {
+    expect(await postProcess('um hello', llm: _BrokenLlm(null)), 'hello');
+    expect(await postProcess('um hello', llm: _BrokenLlm(' ')), 'hello');
+  });
+}
+
+class _BrokenLlm implements CleanupLlm {
+  _BrokenLlm(this.reply);
+
+  final String? reply;
+
+  @override
+  Future<String> cleanup(String text, {String? model}) async =>
+      reply ?? (throw Exception('500'));
 }

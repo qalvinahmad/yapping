@@ -106,4 +106,28 @@ final class MemoryTests: XCTestCase {
         XCTAssertTrue(ics.contains("SUMMARY:Standup\r\n"))
         XCTAssertTrue(ics.hasSuffix("END:VCALENDAR\r\n"))
     }
+
+    func testSpokenTimePeriods() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.date(from: DateComponents(year: 2026, month: 7, day: 3, hour: 10))!
+        let cases: [(String, Int, Int, Int)] = [
+            ("jam 3 siang", 3, 15, 0),
+            ("jam 3.30 sore", 3, 15, 30),
+            ("jam setengah 4 sore", 3, 15, 30),
+            ("jam 2 malam", 3, 2, 0),
+            ("jam 12 malam", 4, 0, 0),
+            ("3:30 pm", 3, 15, 30),
+            ("pukul 15.00", 3, 15, 0),
+        ]
+        for (phrase, day, hour, minute) in cases {
+            let resolved = resolveSpokenDate(phrase, now)
+            let parts = resolved.map {
+                calendar.dateComponents([.day, .hour, .minute], from: $0.date)
+            }
+            XCTAssertEqual(parts?.day, day, phrase)
+            XCTAssertEqual(parts?.hour, hour, phrase)
+            XCTAssertEqual(parts?.minute, minute, phrase)
+            XCTAssertEqual(resolved?.hasTime, true, phrase)
+        }
+    }
 }

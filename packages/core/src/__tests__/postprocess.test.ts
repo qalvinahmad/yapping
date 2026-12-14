@@ -55,3 +55,14 @@ test("postProcess runs fillers then dictionary then llm in order", async () => {
 test("postProcess without llm is fully offline", async () => {
   assert.equal(await postProcess("uh hello"), "hello");
 });
+
+test("strips Indonesian fillers", () => {
+  assert.equal(removeFillerWords("ehm, saya eee mau pulang"), "saya mau pulang");
+});
+
+test("a failed or empty cleanup keeps the dictation", async () => {
+  const failing = { cleanup: async (): Promise<string> => Promise.reject(new Error("500")) };
+  const empty = { cleanup: async (): Promise<string> => " " };
+  assert.equal(await postProcess("um hello", { llm: failing }), "hello");
+  assert.equal(await postProcess("um hello", { llm: empty }), "hello");
+});

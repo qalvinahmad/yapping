@@ -51,30 +51,45 @@ private func firstMatch(_ pattern: String, in text: String) -> [String?]? {
     }
 }
 
+/// "3" + "sore" -> 15. 24 means midnight at the end of the named day.
+private func applyPeriod(_ hours: Int, _ period: String?) -> Int {
+    switch period?.lowercased() {
+    case "pagi", "am": return hours == 12 ? 0 : hours
+    case "siang": return hours < 7 ? hours + 12 : hours
+    case "sore", "pm": return hours < 12 ? hours + 12 : hours
+    case "malam":
+        if hours == 12 { return 24 }
+        return (5 ..< 12).contains(hours) ? hours + 12 : hours // "jam 2 malam" = 02:00
+    default: return hours
+    }
+}
+
 private func parseTime(_ text: String) -> TimeMatch? {
-    // "15:00" / "15.30"
-    if let m = firstMatch(#"\b(\d{1,2})[:.](\d{2})\b"#, in: text),
+    // id: "jam 3", "jam 3.30 sore", "jam setengah 4", "pukul 15.00"
+    if let m = firstMatch(
+        #"\b(?:jam|pukul)\s+(setengah\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:\s*(pagi|siang|sore|malam))?"#,
+        in: text), let raw = Int(m[2] ?? ""), raw <= 24
+    {
+        let minutes = Int(m[3] ?? "") ?? 0
+        if minutes < 60 {
+            let hours = applyPeriod(raw, m[4])
+            return m[1] != nil && hours > 0
+                ? TimeMatch(hours: hours - 1, minutes: 30)
+                : TimeMatch(hours: hours, minutes: minutes)
+        }
+    }
+    // "15:00", "15.30", "3:30 pm"
+    if let m = firstMatch(#"\b(\d{1,2})[:.](\d{2})\b(?:\s*(pagi|siang|sore|malam|am|pm)\b)?"#, in: text),
         let hours = Int(m[1] ?? ""), let minutes = Int(m[2] ?? ""),
         hours < 24, minutes < 60
     {
-        return TimeMatch(hours: hours, minutes: minutes)
-    }
-    // id: "jam 3", "jam 3 sore", "jam 8 malam", "jam 9 pagi"
-    if let m = firstMatch(#"\bjam\s+(\d{1,2})(?:\s*(pagi|siang|sore|malam))?"#, in: text),
-        let raw = Int(m[1] ?? "")
-    {
-        var hours = raw % 24
-        let period = m[2]?.lowercased()
-        if (period == "sore" || period == "malam"), hours < 12 { hours += 12 }
-        return TimeMatch(hours: hours, minutes: 0)
+        return TimeMatch(hours: applyPeriod(hours, m[3]), minutes: minutes)
     }
     // en: "at 3pm", "3 pm"
     if let m = firstMatch(#"\b(?:at\s+)?(\d{1,2})\s*(am|pm)\b"#, in: text),
-        let raw = Int(m[1] ?? "")
+        let raw = Int(m[1] ?? ""), raw <= 12
     {
-        var hours = raw % 12
-        if m[2]?.lowercased() == "pm" { hours += 12 }
-        return TimeMatch(hours: hours, minutes: 0)
+        return TimeMatch(hours: applyPeriod(raw, m[2]), minutes: 0)
     }
     if let m = firstMatch(#"\bat\s+(\d{1,2})\b"#, in: text), let hours = Int(m[1] ?? ""),
         hours < 24
@@ -118,7 +133,8 @@ public func resolveSpokenDate(_ due: String, _ now: Date) -> ResolvedDate? {
     let base = day ?? atMidnight(now) // time-only defaults to today
     if let time {
         let combined = calendar.date(
-            bySettingHour: time.hours, minute: time.minutes, second: 0, of: base) ?? base
+            bySettingHour: time.hours % 24, minute: time.minutes, second: 0,
+            of: time.hours >= 24 ? addDays(base, 1) : base) ?? base
         return ResolvedDate(date: combined, hasTime: true)
     }
     return ResolvedDate(date: base, hasTime: false)

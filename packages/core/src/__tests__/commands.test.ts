@@ -60,3 +60,11 @@ test("empty/whitespace -> null", () => {
   assert.equal(matchVoiceCommand(""), null);
   assert.equal(matchVoiceCommand("   "), null);
 });
+
+test("punctuation added by speech engines is ignored", () => {
+  assert.deepEqual(matchVoiceCommand("Search for pet tracker."), { type: "search", query: "pet tracker" });
+  assert.deepEqual(matchVoiceCommand("Add task, buy coffee."), { type: "add_task", title: "buy coffee" });
+  assert.deepEqual(matchVoiceCommand("Add a task. Buy coffee."), { type: "add_task", title: "Buy coffee" });
+  assert.deepEqual(matchVoiceCommand("Ringkas."), { type: "summarize" });
+  assert.equal(matchVoiceCommand("Tambah tugas."), null);
+});

@@ -43,23 +43,24 @@ String? _trimmedGroup(RegExpMatch match, int index) {
 
 /// Match an explicit voice command. Null means: treat as normal dictation.
 VoiceCommand? matchVoiceCommand(String text) {
-  final input = text.trim();
+  // Speech engines punctuate ("Summarize."); that is not part of the command.
+  final input = text.trim().replaceFirst(RegExp(r'[\s.,!?…。]+$'), '');
   if (input.isEmpty) return null;
 
   final addTask =
-      RegExp(r'^(?:tambah|buat|bikin)\s+tugas\b[:\-]?\s*(.+)$', caseSensitive: false)
+      RegExp(r'^(?:tambah|buat|bikin)\s+tugas\b[:,.\-]?\s*(.+)$', caseSensitive: false)
               .firstMatch(input) ??
-          RegExp(r'^add\s+(?:a\s+)?task\b[:\-]?\s*(.+)$', caseSensitive: false)
+          RegExp(r'^add\s+(?:a\s+)?task\b[:,.\-]?\s*(.+)$', caseSensitive: false)
               .firstMatch(input);
   if (addTask != null) {
     final title = _trimmedGroup(addTask, 1);
     if (title != null) return AddTaskCommand(title);
   }
 
-  final search = RegExp(r'^(?:cari|carikan)(?:\s+catatan)?\b[:\-]?\s*(.+)$',
+  final search = RegExp(r'^(?:cari|carikan)(?:\s+catatan)?\b[:,.\-]?\s*(.+)$',
               caseSensitive: false)
           .firstMatch(input) ??
-      RegExp(r'^search\s+(?:for\s+)?(.+)$', caseSensitive: false).firstMatch(input);
+      RegExp(r'^search[:,.]?\s+(?:for\s+)?(.+)$', caseSensitive: false).firstMatch(input);
   if (search != null) {
     final query = _trimmedGroup(search, 1);
     if (query != null) return SearchCommand(query);

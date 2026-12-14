@@ -44,4 +44,12 @@ void main() {
     expect(matchVoiceCommand(''), isNull);
     expect(matchVoiceCommand('   '), isNull);
   });
+
+  test('punctuation added by speech engines is ignored', () {
+    expect(matchVoiceCommand('Search for pet tracker.'), const SearchCommand('pet tracker'));
+    expect(matchVoiceCommand('Add task, buy coffee.'), const AddTaskCommand('buy coffee'));
+    expect(matchVoiceCommand('Add a task. Buy coffee.'), const AddTaskCommand('Buy coffee'));
+    expect(matchVoiceCommand('Ringkas.'), const SummarizeCommand());
+    expect(matchVoiceCommand('Tambah tugas.'), isNull);
+  });
 }

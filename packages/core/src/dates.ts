@@ -44,28 +44,48 @@ interface TimeMatch {
   minutes: number;
 }
 
+/** "3" + "sore" -> 15. 24 means midnight at the end of the named day. */
+function applyPeriod(hours: number, period?: string): number {
+  switch (period?.toLowerCase()) {
+    case "pagi":
+    case "am":
+      return hours === 12 ? 0 : hours;
+    case "siang":
+      return hours < 7 ? hours + 12 : hours;
+    case "sore":
+    case "pm":
+      return hours < 12 ? hours + 12 : hours;
+    case "malam":
+      if (hours === 12) return 24;
+      return hours >= 5 && hours < 12 ? hours + 12 : hours; // "jam 2 malam" = 02:00
+    default:
+      return hours;
+  }
+}
+
 function parseTime(text: string): TimeMatch | null {
-  // "15:00" / "15.30"
-  const clock = /\b(\d{1,2})[:.](\d{2})\b/.exec(text);
+  // id: "jam 3", "jam 3.30 sore", "jam setengah 4", "pukul 15.00"
+  const jam =
+    /\b(?:jam|pukul)\s+(setengah\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:\s*(pagi|siang|sore|malam))?/i.exec(
+      text,
+    );
+  if (jam && Number(jam[2]) <= 24 && Number(jam[3] ?? 0) < 60) {
+    const hours = applyPeriod(Number(jam[2]), jam[4]);
+    return jam[1] && hours > 0
+      ? { hours: hours - 1, minutes: 30 }
+      : { hours, minutes: Number(jam[3] ?? 0) };
+  }
+  // "15:00", "15.30", "3:30 pm"
+  const clock = /\b(\d{1,2})[:.](\d{2})\b(?:\s*(pagi|siang|sore|malam|am|pm)\b)?/i.exec(text);
   if (clock) {
     const hours = Number(clock[1]);
     const minutes = Number(clock[2]);
-    if (hours < 24 && minutes < 60) return { hours, minutes };
-  }
-  // id: "jam 3", "jam 3 sore", "jam 8 malam", "jam 9 pagi"
-  const jam = /\bjam\s+(\d{1,2})(?:\s*(pagi|siang|sore|malam))?/i.exec(text);
-  if (jam) {
-    let hours = Number(jam[1]) % 24;
-    const period = jam[2]?.toLowerCase();
-    if ((period === "sore" || period === "malam") && hours < 12) hours += 12;
-    return { hours, minutes: 0 };
+    if (hours < 24 && minutes < 60) return { hours: applyPeriod(hours, clock[3]), minutes };
   }
   // en: "at 3pm", "3 pm", "at 15"
   const ampm = /\b(?:at\s+)?(\d{1,2})\s*(am|pm)\b/i.exec(text);
-  if (ampm) {
-    let hours = Number(ampm[1]) % 12;
-    if (ampm[2]?.toLowerCase() === "pm") hours += 12;
-    return { hours, minutes: 0 };
+  if (ampm && Number(ampm[1]) <= 12) {
+    return { hours: applyPeriod(Number(ampm[1]), ampm[2]), minutes: 0 };
   }
   const at = /\bat\s+(\d{1,2})\b/i.exec(text);
   if (at) {

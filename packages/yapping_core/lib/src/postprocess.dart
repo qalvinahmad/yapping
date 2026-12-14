@@ -10,6 +10,9 @@ const defaultFillerWords = [
   'err',
   'hmm',
   'mmm',
+  'ehm',
+  'emm',
+  'eee',
 ];
 
 /// Remove filler words and tidy the leftover punctuation gaps
@@ -71,7 +74,12 @@ Future<String> postProcess(
   var result = removeFillerWords(text, extraFillers: extraFillers);
   result = applyDictionary(result, dictionary);
   if (llm != null && result.isNotEmpty) {
-    result = await llm.cleanup(result, model: llmModel);
+    try {
+      final cleaned = (await llm.cleanup(result, model: llmModel)).trim();
+      if (cleaned.isNotEmpty) result = cleaned;
+    } on Exception {
+      // Best-effort: a failed polish must never lose the dictation.
+    }
   }
   return result;
 }

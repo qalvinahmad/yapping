@@ -36,6 +36,9 @@ transcribeWithFallback(primary, secondary?, timeoutMs = 8000):
   else: rethrow
 ```
 
+8 s suits short cloud dictations. Apps should pass a longer timeout for
+on-device/local engines and long recordings (recommended: `max(8, 8 + audio seconds)`).
+
 ## Provider catalog
 
 | id | endpoint | auth | audio transport | default model |
@@ -56,11 +59,12 @@ Deepgram model-id mapping: UI id `flux` → API id `flux-general-en`.
 ## Post-processing pipeline (order is fixed)
 
 1. `removeFillerWords(text, extraFillers?)` — strips standalone `uh, uhh, um, umm,
-   er, err, hmm, mmm` (case-insensitive, word-boundary, commas/spaces collapsed).
+   er, err, hmm, mmm, ehm, emm, eee` (case-insensitive, word-boundary, commas/spaces collapsed).
 2. `applyDictionary(text, rules)` — rules are `{from, to}` pairs, whole-word,
    case-insensitive match, first-match-wins, replacement preserves given casing.
 3. `cleanupWithLlm(text, llmClient)` *(optional)* — uses `spec/prompts/cleanup.md`,
-   temperature 0.2, must return plain text with no preamble.
+   temperature 0.2, must return plain text with no preamble. Best-effort: on an
+   error or an empty reply, return the text from step 2 — never lose a dictation.
 
 ## Shared test fixtures
 

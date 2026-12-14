@@ -30,18 +30,20 @@ private func matches(_ pattern: String, _ text: String) -> Bool {
 
 /// Match an explicit voice command. Nil means: treat as normal dictation.
 public func matchVoiceCommand(_ text: String) -> VoiceCommand? {
+    // Speech engines punctuate ("Summarize."); that is not part of the command.
     let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        .replacingOccurrences(of: #"[\s.,!?…。]+$"#, with: "", options: .regularExpression)
     guard !input.isEmpty else { return nil }
 
-    if let raw = firstMatch(#"^(?:tambah|buat|bikin)\s+tugas\b[:\-]?\s*(.+)$"#, in: input)
-        ?? firstMatch(#"^add\s+(?:a\s+)?task\b[:\-]?\s*(.+)$"#, in: input)
+    if let raw = firstMatch(#"^(?:tambah|buat|bikin)\s+tugas\b[:,.\-]?\s*(.+)$"#, in: input)
+        ?? firstMatch(#"^add\s+(?:a\s+)?task\b[:,.\-]?\s*(.+)$"#, in: input)
     {
         let title = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if !title.isEmpty { return .addTask(title: title) }
     }
 
-    if let raw = firstMatch(#"^(?:cari|carikan)(?:\s+catatan)?\b[:\-]?\s*(.+)$"#, in: input)
-        ?? firstMatch(#"^search\s+(?:for\s+)?(.+)$"#, in: input)
+    if let raw = firstMatch(#"^(?:cari|carikan)(?:\s+catatan)?\b[:,.\-]?\s*(.+)$"#, in: input)
+        ?? firstMatch(#"^search[:,.]?\s+(?:for\s+)?(.+)$"#, in: input)
     {
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if !query.isEmpty { return .search(query: query) }

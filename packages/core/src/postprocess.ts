@@ -10,6 +10,9 @@ export const DEFAULT_FILLER_WORDS = [
   "err",
   "hmm",
   "mmm",
+  "ehm",
+  "emm",
+  "eee",
 ];
 
 function escapeRegExp(value: string): string {
@@ -71,10 +74,16 @@ export async function postProcess(text: string, options: PostProcessOptions = {}
   let result = removeFillerWords(text, options.extraFillers ?? []);
   result = applyDictionary(result, options.dictionary ?? []);
   if (options.llm && result.length > 0) {
-    result = await options.llm.cleanup(result, {
-      model: options.llmModel,
-      signal: options.signal,
-    });
+    try {
+      const cleaned = await options.llm.cleanup(result, {
+        model: options.llmModel,
+        signal: options.signal,
+      });
+      if (cleaned.trim().length > 0) result = cleaned.trim();
+    } catch (error) {
+      // Best-effort: a failed polish must never lose the dictation.
+      if (options.signal?.aborted) throw error;
+    }
   }
   return result;
 }

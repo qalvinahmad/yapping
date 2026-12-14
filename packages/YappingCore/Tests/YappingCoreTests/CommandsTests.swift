@@ -47,4 +47,12 @@ final class CommandsTests: XCTestCase {
         XCTAssertNil(matchVoiceCommand(""))
         XCTAssertNil(matchVoiceCommand("   "))
     }
+
+    func testPunctuationAddedBySpeechEnginesIsIgnored() {
+        XCTAssertEqual(matchVoiceCommand("Search for pet tracker."), .search(query: "pet tracker"))
+        XCTAssertEqual(matchVoiceCommand("Add task, buy coffee."), .addTask(title: "buy coffee"))
+        XCTAssertEqual(matchVoiceCommand("Add a task. Buy coffee."), .addTask(title: "Buy coffee"))
+        XCTAssertEqual(matchVoiceCommand("Ringkas."), .summarize)
+        XCTAssertNil(matchVoiceCommand("Tambah tugas."))
+    }
 }

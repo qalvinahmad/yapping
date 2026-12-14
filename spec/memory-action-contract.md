@@ -34,8 +34,11 @@ Text embedded for an item: `"{title}. {details ?? ""}"` trimmed
 - "minggu depan" / "next week" → +7 days
 - Weekday names (senin…minggu incl. "jumat"; monday…sunday) → **next**
   occurrence strictly after today (same weekday ⇒ +7)
-- Time part: "HH:MM", "jam H(.MM)?" (id), "at H(am|pm)" / "Ham/pm" (en) →
-  sets hasTime; "jam 3 sore/malam" adds 12, "pagi" keeps, en "pm" adds 12
+- Time part: "jam|pukul [setengah] H(.MM)? [pagi|siang|sore|malam]" (id),
+  "HH:MM [period|am|pm]", "at H(am|pm)" / "Ham/pm" (en) → sets hasTime.
+  Period: pagi/am keep (12 ⇒ 0); siang adds 12 below 7; sore/pm add 12 below 12;
+  malam adds 12 for 5–11, keeps 1–4 (small hours), and 12 ⇒ midnight at the END
+  of that day. "setengah H" = half an hour before H
 - Date defaults to today when only a time is found
 - No match → null (apps fall back to tomorrow 09:00 for reminders)
 
@@ -76,6 +79,8 @@ Backends: sqlite3 (Flutter), expo-sqlite (RN), IndexedDB (web), SQLite3 C API
 - "Jumat" → 2026-07-10 (next Friday, not today)
 - "tomorrow 15:00" → 2026-07-04 15:00, hasTime
 - "jam 3 sore" → 2026-07-03 15:00, hasTime
+- "jam 3 siang" → 15:00; "jam 3.30 sore" → 15:30; "jam setengah 4 sore" → 15:30;
+  "jam 2 malam" → 02:00; "jam 12 malam" → 2026-07-04 00:00; "3:30 pm" → 15:30
 - "kapan-kapan" → null
 - planAction(task, due "besok") → reminder 2026-07-04
 - planAction(idea) → null

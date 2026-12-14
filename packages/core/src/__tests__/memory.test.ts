@@ -114,3 +114,21 @@ test("ics event is deterministic and CRLF-terminated", () => {
   assert.ok(ics.includes("SUMMARY:Standup\r\n"));
   assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
 });
+
+test("spoken time periods", () => {
+  const now = new Date(2026, 6, 3, 10);
+  const cases: [string, number, number, number][] = [
+    ["jam 3 siang", 3, 15, 0],
+    ["jam 3.30 sore", 3, 15, 30],
+    ["jam setengah 4 sore", 3, 15, 30],
+    ["jam 2 malam", 3, 2, 0],
+    ["jam 12 malam", 4, 0, 0],
+    ["3:30 pm", 3, 15, 30],
+    ["pukul 15.00", 3, 15, 0],
+  ];
+  for (const [phrase, day, hours, minutes] of cases) {
+    const resolved = resolveSpokenDate(phrase, now);
+    assert.deepEqual(resolved?.date, new Date(2026, 6, day, hours, minutes), phrase);
+    assert.equal(resolved?.hasTime, true, phrase);
+  }
+});

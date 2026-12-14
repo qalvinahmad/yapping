@@ -1,7 +1,8 @@
 import Foundation
 
 /// Standalone disfluencies stripped by default (word-boundary, case-insensitive).
-public let defaultFillerWords = ["uh", "uhh", "um", "umm", "er", "err", "hmm", "mmm"]
+public let defaultFillerWords = ["uh", "uhh", "um", "umm", "er", "err", "hmm", "mmm",
+    "ehm", "emm", "eee"]
 
 /// Remove filler words and tidy the leftover punctuation gaps
 /// (", ," / doubled spaces / leading commas).
@@ -76,7 +77,15 @@ public func postProcess(
     var result = removeFillerWords(text, extraFillers: extraFillers)
     result = applyDictionary(result, rules: dictionary)
     if let llm, !result.isEmpty {
-        result = try await llm.cleanup(result, model: llmModel)
+        do {
+            let cleaned = try await llm.cleanup(result, model: llmModel)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty { result = cleaned }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Best-effort: a failed polish must never lose the dictation.
+        }
     }
     return result
 }

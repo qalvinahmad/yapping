@@ -25,13 +25,15 @@ VoiceCommand =
 
 ## `matchVoiceCommand(text: string) -> VoiceCommand | null`
 
-Case-insensitive, trimmed input. Checked in this order (first match wins):
+Case-insensitive, trimmed input. Trailing punctuation (`. , ! ? … 。`) is
+stripped first: speech engines return "Summarize." and "Search for flutter.".
+Checked in this order (first match wins):
 
-1. **add_task** — `^(?:tambah|buat|bikin)\s+tugas\b[:\-]?\s*(.+)$` or
-   `^add\s+(?:a\s+)?task\b[:\-]?\s*(.+)$` → `{type:"add_task", title: trim(group)}`.
+1. **add_task** — `^(?:tambah|buat|bikin)\s+tugas\b[:,.\-]?\s*(.+)$` or
+   `^add\s+(?:a\s+)?task\b[:,.\-]?\s*(.+)$` → `{type:"add_task", title: trim(group)}`.
    Empty/whitespace-only title after trimming → no match (falls through).
-2. **search** — `^(?:cari|carikan)(?:\s+catatan)?\b[:\-]?\s*(.+)$` or
-   `^search\s+(?:for\s+)?(.+)$` → `{type:"search", query: trim(group)}`.
+2. **search** — `^(?:cari|carikan)(?:\s+catatan)?\b[:,.\-]?\s*(.+)$` or
+   `^search[:,.]?\s+(?:for\s+)?(.+)$` → `{type:"search", query: trim(group)}`.
    Empty query → no match.
 3. **summarize** — `^(?:ringkas|rangkum)(?:\s+.*)?$` or `^summarize(?:\s+.*)?$`
    → `{type:"summarize"}` (trailing words like "dokumen ini" / "this" are
@@ -61,6 +63,10 @@ Case-insensitive, trimmed input. Checked in this order (first match wins):
 - `"Tambah Tugas: beli kopi"` → `add_task`, title `"beli kopi"` (colon + case)
 - `"cari catatan flutter"` → `search`, query `"flutter"`
 - `"search for flutter notes"` → `search`, query `"flutter notes"`
+- `"Search for pet tracker."` → `search`, query `"pet tracker"` (STT punctuation)
+- `"Add task, buy coffee."` → `add_task`, title `"buy coffee"`
+- `"Add a task. Buy coffee."` → `add_task`, title `"Buy coffee"`
+- `"Ringkas."` → `summarize`
 - `"ringkas dokumen ini"` → `summarize`
 - `"summarize this"` → `summarize`
 - `"besok beli kopi"` → `null` (normal dictation, no trigger word)

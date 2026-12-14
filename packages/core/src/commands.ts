@@ -16,20 +16,21 @@ function trimmedGroup(match: RegExpMatchArray, index: number): string | null {
 
 /** Match an explicit voice command. Null means: treat as normal dictation. */
 export function matchVoiceCommand(text: string): VoiceCommand | null {
-  const input = text.trim();
+  // Speech engines punctuate ("Summarize."); that is not part of the command.
+  const input = text.trim().replace(/[\s.,!?…。]+$/, "");
   if (!input) return null;
 
   const addTask =
-    /^(?:tambah|buat|bikin)\s+tugas\b[:\-]?\s*(.+)$/i.exec(input) ??
-    /^add\s+(?:a\s+)?task\b[:\-]?\s*(.+)$/i.exec(input);
+    /^(?:tambah|buat|bikin)\s+tugas\b[:,.\-]?\s*(.+)$/i.exec(input) ??
+    /^add\s+(?:a\s+)?task\b[:,.\-]?\s*(.+)$/i.exec(input);
   if (addTask) {
     const title = trimmedGroup(addTask, 1);
     if (title) return { type: "add_task", title };
   }
 
   const search =
-    /^(?:cari|carikan)(?:\s+catatan)?\b[:\-]?\s*(.+)$/i.exec(input) ??
-    /^search\s+(?:for\s+)?(.+)$/i.exec(input);
+    /^(?:cari|carikan)(?:\s+catatan)?\b[:,.\-]?\s*(.+)$/i.exec(input) ??
+    /^search[:,.]?\s+(?:for\s+)?(.+)$/i.exec(input);
   if (search) {
     const query = trimmedGroup(search, 1);
     if (query) return { type: "search", query };

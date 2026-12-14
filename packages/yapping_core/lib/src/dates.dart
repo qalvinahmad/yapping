@@ -32,31 +32,62 @@ const _weekdays = <String, int>{
 
 DateTime _atMidnight(DateTime date) => DateTime(date.year, date.month, date.day);
 
+/// "3" + "sore" -> 15. 24 means midnight at the end of the named day.
+int _applyPeriod(int hours, String? period) {
+  switch (period?.toLowerCase()) {
+    case 'pagi':
+    case 'am':
+      return hours == 12 ? 0 : hours;
+    case 'siang':
+      return hours < 7 ? hours + 12 : hours;
+    case 'sore':
+    case 'pm':
+      return hours < 12 ? hours + 12 : hours;
+    case 'malam':
+      if (hours == 12) return 24;
+      // "jam 2 malam" = 02:00
+      return hours >= 5 && hours < 12 ? hours + 12 : hours;
+    default:
+      return hours;
+  }
+}
+
 ({int hours, int minutes})? _parseTime(String text) {
-  // "15:00" / "15.30"
-  final clock = RegExp(r'\b(\d{1,2})[:.](\d{2})\b').firstMatch(text);
+  // id: "jam 3", "jam 3.30 sore", "jam setengah 4", "pukul 15.00"
+  final jam = RegExp(
+    r'\b(?:jam|pukul)\s+(setengah\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:\s*(pagi|siang|sore|malam))?',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (jam != null) {
+    final raw = int.parse(jam.group(2)!);
+    final minutes = int.parse(jam.group(3) ?? '0');
+    if (raw <= 24 && minutes < 60) {
+      final hours = _applyPeriod(raw, jam.group(4));
+      return jam.group(1) != null && hours > 0
+          ? (hours: hours - 1, minutes: 30)
+          : (hours: hours, minutes: minutes);
+    }
+  }
+  // "15:00", "15.30", "3:30 pm"
+  final clock = RegExp(
+    r'\b(\d{1,2})[:.](\d{2})\b(?:\s*(pagi|siang|sore|malam|am|pm)\b)?',
+    caseSensitive: false,
+  ).firstMatch(text);
   if (clock != null) {
     final hours = int.parse(clock.group(1)!);
     final minutes = int.parse(clock.group(2)!);
-    if (hours < 24 && minutes < 60) return (hours: hours, minutes: minutes);
-  }
-  // id: "jam 3", "jam 3 sore", "jam 8 malam", "jam 9 pagi"
-  final jam = RegExp(r'\bjam\s+(\d{1,2})(?:\s*(pagi|siang|sore|malam))?',
-          caseSensitive: false)
-      .firstMatch(text);
-  if (jam != null) {
-    var hours = int.parse(jam.group(1)!) % 24;
-    final period = jam.group(2)?.toLowerCase();
-    if ((period == 'sore' || period == 'malam') && hours < 12) hours += 12;
-    return (hours: hours, minutes: 0);
+    if (hours < 24 && minutes < 60) {
+      return (hours: _applyPeriod(hours, clock.group(3)), minutes: minutes);
+    }
   }
   // en: "at 3pm", "3 pm"
   final ampm = RegExp(r'\b(?:at\s+)?(\d{1,2})\s*(am|pm)\b', caseSensitive: false)
       .firstMatch(text);
-  if (ampm != null) {
-    var hours = int.parse(ampm.group(1)!) % 12;
-    if (ampm.group(2)!.toLowerCase() == 'pm') hours += 12;
-    return (hours: hours, minutes: 0);
+  if (ampm != null && int.parse(ampm.group(1)!) <= 12) {
+    return (
+      hours: _applyPeriod(int.parse(ampm.group(1)!), ampm.group(2)),
+      minutes: 0,
+    );
   }
   final at = RegExp(r'\bat\s+(\d{1,2})\b', caseSensitive: false).firstMatch(text);
   if (at != null) {

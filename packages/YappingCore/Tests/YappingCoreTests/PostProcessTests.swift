@@ -65,4 +65,22 @@ final class PostProcessTests: XCTestCase {
         let result = try await postProcess("uh hello")
         XCTAssertEqual(result, "hello")
     }
+
+    func testIndonesianFillers() {
+        XCTAssertEqual(removeFillerWords("ehm, saya eee mau pulang"), "saya mau pulang")
+    }
+
+    func testFailedOrEmptyCleanupKeepsTheDictation() async throws {
+        struct Broken: CleanupLlm {
+            let reply: String?
+            func cleanup(_: String, model _: String?) async throws -> String {
+                guard let reply else { throw TranscriptionError.api(statusCode: 500, message: "") }
+                return reply
+            }
+        }
+        let failed = try await postProcess("um hello", llm: Broken(reply: nil))
+        XCTAssertEqual(failed, "hello")
+        let empty = try await postProcess("um hello", llm: Broken(reply: " "))
+        XCTAssertEqual(empty, "hello")
+    }
 }
