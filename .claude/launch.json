@@ -4,8 +4,33 @@
     {
       "name": "yapping-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "yapping-web"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "yapping-web"
+      ],
       "port": 5173
+    },
+    {
+      "name": "yapping-landing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:landing"
+      ],
+      "port": 4321
+    },
+    {
+      "name": "yapping-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "preview",
+        "-w",
+        "yapping-landing"
+      ],
+      "port": 4321
     }
   ]
 }

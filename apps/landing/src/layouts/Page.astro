@@ -1,0 +1,54 @@
+---
+import "@fontsource-variable/plus-jakarta-sans/wght.css";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
+const image = new URL("/og.jpg", Astro.site);
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Yapping",
+  description,
+  url: new URL("/", Astro.site),
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "macOS, iOS, Android, Web, Windows, Linux",
+  license: "https://opensource.org/licenses/MIT",
+  offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+  author: { "@type": "Person", name: "Alvin Ahmad", url: "https://github.com/qalvinahmad" },
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0b3446" />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Yapping" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Yapping: a person talking on a hillside at sunset, with a rainbow ribbon behind them" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
+    <slot name="head" />
+  </head>
+  <body><slot /></body>
+</html>

@@ -1,0 +1,47 @@
+:root {
+  --night: #0b3446;
+  --grass: #0c1c17;
+  --mist: #eaf1f2;
+  --ink: #0d2631;
+  --muted: #47606b;
+  --sun: #ffc27a;
+  --link: #0f5f80;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--mist);
+  color: var(--ink);
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-underline-offset: 0.2em; }
+img, video { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 3.5rem); }
+.skip { position: absolute; left: 1rem; top: -5rem; z-index: 9; padding: 0.75rem 1.1rem; background: #fff; border-radius: 8px; }
+.skip:focus { top: 1rem; }
+
+.button {
+  display: inline-block;
+  padding: 0.9rem 1.5rem;
+  border-radius: 99px;
+  background: #2b62d9;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.button:hover { background: #2050b8; }
+.button.light { background: #fff; color: var(--ink); }
+.button.light:hover { background: #ffe9cf; }
+.button.small { padding: 0.65rem 1.15rem; font-size: 0.95rem; }
+
+h2 { margin: 0; font-size: clamp(2rem, 3.8vw, 3.2rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.035em; text-wrap: balance; }
+h3 { margin: 0; font-size: 1.2rem; line-height: 1.35; letter-spacing: -0.015em; }
+p { text-wrap: pretty; }
+.intro { max-width: 38rem; margin: 1.1rem 0 0; font-size: 1.125rem; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

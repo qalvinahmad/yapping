@@ -1,0 +1,9 @@
+node_modules
+dist
+.astro
+build
+apps/apple
+apps/flutter_app
+apps/mobile
+packages/YappingCore
+packages/yapping_core

@@ -1,0 +1,15 @@
+---
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Page not found | Yapping" description="This page does not exist.">
+  <main class="wrap">
+    <h1>There is nothing at this address.</h1>
+    <p>Check the link, or start again from the <a href="/">home page</a>.</p>
+  </main>
+</Page>
+
+<style>
+  main { padding-block: 20vh; }
+  h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; letter-spacing: -0.035em; }
+</style>

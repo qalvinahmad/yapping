@@ -1,0 +1,279 @@
+---
+import Hero from "../components/Hero.astro";
+import Page from "../layouts/Page.astro";
+import { links } from "../links";
+
+const examples = [
+  {
+    label: "A quick thought",
+    said: "um so send the report to Sarah tomorrow at 3 pm, and uh, I have an idea for a pet tracker",
+    lang: "en",
+    text: "Send the report to Sarah tomorrow at 3 pm, and I have an idea for a pet tracker.",
+    items: [
+      { type: "Task", title: "Send the report to Sarah", detail: "Tomorrow, 15:00" },
+      { type: "Idea", title: "Pet tracker" },
+    ],
+  },
+  {
+    label: "Campur bahasa",
+    said: "besok jam setengah 4 sore ada meeting sama Dina, terus eh, jangan lupa beli kopi",
+    lang: "id",
+    text: "Besok jam setengah 4 sore ada meeting sama Dina, terus jangan lupa beli kopi.",
+    items: [
+      { type: "Event", title: "Meeting sama Dina", detail: "Tomorrow, 15:30" },
+      { type: "Task", title: "Beli kopi" },
+    ],
+  },
+];
+const commands = [
+  { say: "Add a task. Buy coffee.", id: "Tambah tugas beli kopi", does: "Puts “Buy coffee” in your inbox" },
+  { say: "Search for pet tracker", id: "Cari pet tracker", does: "Shows the matching items" },
+  { say: "Summarize", id: "Ringkas", does: "Sums up what is in your inbox" },
+];
+const platforms = [
+  { name: "macOS and iOS", built: "SwiftUI", speech: "Apple Speech or a local server", path: "apps/apple" },
+  { name: "Web", built: "React", speech: "Whisper, inside the browser", path: "apps/web" },
+  { name: "Android", built: "React Native", speech: "Cloud only for now", path: "apps/mobile" },
+  { name: "Windows and Linux", built: "Flutter", speech: "whisper.cpp or a local server", path: "apps/flutter_app" },
+];
+---
+
+<Page
+  title="Yapping: open-source dictation for every platform"
+  description="Say it out loud and get clean text, tasks and reminders back. Free, open-source dictation for macOS, iOS, Android, Windows, Linux and the web, with local AI or your own API key."
+>
+  <a class="skip" href="#say">Skip to content</a>
+  <Hero />
+
+  <main>
+    <section class="say" id="say">
+      <div class="wrap">
+        <h2>Talk like you talk. Yapping sorts it out.</h2>
+        <p class="intro">
+          Filler words go. With AI Capture on, tasks, ideas and events land in an inbox,
+          and spoken times become real dates.
+        </p>
+        <div class="examples" role="tablist" aria-label="Example dictations">
+          {examples.map((example, i) => (
+            <button role="tab" id={`tab-${i}`} aria-controls={`example-${i}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{example.label}</button>
+          ))}
+        </div>
+        {examples.map((example, i) => (
+          <div class="example" role="tabpanel" id={`example-${i}`} aria-labelledby={`tab-${i}`} hidden={i > 0}>
+            <div>
+              <h3>You say</h3>
+              <blockquote lang={example.lang}>{example.said}</blockquote>
+            </div>
+            <div>
+              <h3>You get</h3>
+              <p class="clean" lang={example.lang}>{example.text}</p>
+              <ul>
+                {example.items.map((item) => (
+                  <li><span class={`type ${item.type.toLowerCase()}`}>{item.type}</span><strong lang={example.lang}>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ))}
+        <p class="note">Example output. Yours depends on the speech and language models you choose.</p>
+      </div>
+    </section>
+
+    <section class="demo wrap" id="demo">
+      <div>
+        <h2>Press a shortcut in any app and talk.</h2>
+        <p class="intro">
+          On macOS a small pill floats over your work with a live waveform. It never takes
+          focus, so you keep typing where you were. Press Esc to cancel.
+        </p>
+      </div>
+      <figure>
+        <video controls muted loop playsinline preload="none" poster="/media/macos-pill.webp" width="760" aria-label="Screen recording: the pill shows a waveform while recording, then Transcribing, then Copied with two items sent to the inbox">
+          <source src="/media/macos-pill.mp4" type="video/mp4" />
+        </video>
+        <figcaption>Recorded in the real macOS app, using a synthesized voice and scripted AI replies.</figcaption>
+      </figure>
+    </section>
+
+    <section class="commands wrap" id="commands">
+      <div>
+        <h2>Give it an order.</h2>
+        <p class="intro">Start with a command and Yapping acts on it instead of typing it out.</p>
+        <dl>
+          {commands.map((command) => (
+            <div>
+              <dt>“{command.say}”<span lang="id">“{command.id}”</span></dt>
+              <dd>{command.does}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <figure>
+        <video controls muted loop playsinline preload="none" poster="/media/web-demo.webp" width="720" height="720" aria-label="Screen recording of the web app: dictating, translating, filling the inbox, linking related items and searching by voice">
+          <source src="/media/web-demo.mp4" type="video/mp4" />
+        </video>
+        <figcaption>The web app, recorded with scripted transcripts and AI replies.</figcaption>
+      </figure>
+    </section>
+
+    <section class="platforms" id="platforms">
+      <div class="wrap">
+        <h2>Native on each platform, with one shared behavior.</h2>
+        <p class="intro">
+          The rules are written down once and implemented in Swift, TypeScript and Dart.
+          All three are tested against the same examples.
+        </p>
+        <div class="table" tabindex="0" role="region" aria-label="Platforms">
+          <table>
+            <thead><tr><th scope="col">Platform</th><th scope="col">Built with</th><th scope="col">Speech without the cloud</th><th scope="col">Source</th></tr></thead>
+            <tbody>
+              {platforms.map((platform) => (
+                <tr>
+                  <th scope="row">{platform.name}</th>
+                  <td>{platform.built}</td>
+                  <td>{platform.speech}</td>
+                  <td><a href={links.source(platform.path)}>{platform.path}</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="note">The web app runs right now. The others are built from source; there are no installers yet.</p>
+      </div>
+    </section>
+
+    <section class="privacy wrap" id="privacy">
+      <h2>Your voice goes where you send it.</h2>
+      <div class="facts">
+        <div><h3>Keep it on your machine</h3><p>With Whisper in the browser, whisper.cpp or a local server, audio never leaves your device.</p></div>
+        <div><h3>Or use your own key</h3><p>Groq, OpenAI, Deepgram, ElevenLabs and OpenRouter work too. Your key goes only to the provider you pick.</p></div>
+        <div><h3>No account, no tracking</h3><p>There is no Yapping server for your recordings and no analytics. On the web, settings and keys stay in your browser’s storage.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <h2>Help build it.</h2>
+      <p>Yapping is MIT licensed. Fix a bug, add a speech provider, or bring it to a platform you use.</p>
+      <div class="actions">
+        <a class="button light" href={links.contributing}>Read the contributing guide</a>
+        <a href={links.issues}>Browse open issues</a>
+      </div>
+      <div class="base">
+        <p>Made by <a href={links.author}>Alvin Ahmad</a></p>
+        <nav aria-label="Footer">
+          <a href={links.app}>Web app</a><a href={links.docs}>Documentation</a><a href={links.repo}>GitHub</a><a href={links.license}>License</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+</Page>
+
+<script>
+  // Demo videos play while they are on screen, unless the visitor paused them.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const leaving = new WeakSet<Element>();
+    const stopped = new WeakSet<Element>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          const video = target as HTMLVideoElement;
+          if (isIntersecting && !stopped.has(video)) {
+            video.play().catch(() => {});
+          } else if (!isIntersecting && !video.paused) {
+            leaving.add(video);
+            video.pause();
+          }
+        }
+      },
+      { threshold: 0.5 },
+    );
+    for (const video of document.querySelectorAll("video")) {
+      video.addEventListener("pause", () => {
+        if (!leaving.delete(video)) stopped.add(video);
+      });
+      video.addEventListener("play", () => stopped.delete(video));
+      observer.observe(video);
+    }
+  }
+
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+  function select(tab: HTMLButtonElement) {
+    for (const other of tabs) {
+      const on = other === tab;
+      other.setAttribute("aria-selected", String(on));
+      other.tabIndex = on ? 0 : -1;
+      document.getElementById(other.getAttribute("aria-controls")!)!.hidden = !on;
+    }
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => select(tab));
+    tab.addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      select(next);
+      next.focus();
+    });
+  });
+</script>
+
+<style>
+  section { scroll-margin-top: 1rem; }
+  .note { margin: 1.5rem 0 0; font-size: 0.925rem; color: var(--muted); }
+
+  .say { padding-block: clamp(4.5rem, 10vw, 8rem); background: linear-gradient(#07100d, var(--grass) 9rem); color: #f1f5ee; }
+  .say .intro, .say .note { color: #b6c6bd; }
+  .examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 2.5rem 0 1.75rem; }
+  .examples button { padding: 0.6rem 1.1rem; border: 1px solid #4b6257; border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+  .examples button:hover { border-color: #b6c6bd; }
+  .examples [aria-selected="true"] { background: #f1f5ee; border-color: #f1f5ee; color: var(--grass); }
+  .example { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 6vw, 6rem); }
+  .example[hidden] { display: none; }
+  .example h3 { margin-bottom: 0.9rem; font-size: 1rem; font-weight: 600; color: #b6c6bd; }
+  blockquote { margin: 0; font-size: clamp(1.5rem, 2.7vw, 2.2rem); font-weight: 500; line-height: 1.38; letter-spacing: -0.02em; }
+  .clean { margin: 0 0 1.4rem; font-size: 1.125rem; }
+  .example ul { margin: 0; padding: 0; list-style: none; }
+  .example li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.9rem; padding-block: 0.95rem; border-top: 1px solid #2c4138; }
+  .example li > :last-child:not(strong) { margin-left: auto; color: #b6c6bd; font-size: 0.95rem; }
+  .type { min-width: 3.4rem; font-size: 0.95rem; font-weight: 600; color: #ffc27a; }
+  .type.idea { color: #f3aed0; }
+  .type.event { color: #8fd0f5; }
+
+  .demo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; padding-block: clamp(4.5rem, 10vw, 8rem); }
+  figure { margin: 0; }
+  video { width: 100%; border-radius: 14px; background: var(--night); }
+  figcaption { margin-top: 0.8rem; font-size: 0.925rem; color: var(--muted); }
+
+  .commands { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; padding-bottom: clamp(4.5rem, 10vw, 8rem); }
+  dl { margin: 2.5rem 0 0; }
+  dl > div { padding-block: 1.35rem; border-top: 1px solid #c2d2d6; }
+  dt { font-size: clamp(1.3rem, 2.1vw, 1.65rem); font-weight: 600; line-height: 1.3; letter-spacing: -0.025em; }
+  dt span { display: block; margin-top: 0.2rem; font-size: 1.05rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  dd { margin: 0.5rem 0 0; }
+
+  .platforms { padding-block: clamp(4.5rem, 10vw, 8rem); background: #fff; }
+  .platforms h2 { max-width: 46rem; }
+  .table { margin-top: 2.5rem; overflow-x: auto; }
+  table { width: 100%; min-width: 40rem; border-collapse: collapse; text-align: left; }
+  th, td { padding: 1.1rem 1.5rem 1.1rem 0; border-bottom: 1px solid #d5e0e3; }
+  thead th { padding-top: 0; font-size: 0.925rem; font-weight: 600; color: var(--muted); }
+  tbody th { font-size: 1.125rem; font-weight: 700; }
+  td a { color: var(--link); }
+
+  .privacy { padding-block: clamp(4.5rem, 10vw, 8rem); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem clamp(2rem, 5vw, 4rem); margin-top: 2.5rem; }
+  .facts p { margin: 0.6rem 0 0; color: var(--muted); }
+
+  footer { padding-block: clamp(4.5rem, 9vw, 7rem) 2rem; background: var(--night); color: #fff; }
+  footer .wrap > p { max-width: 34rem; margin: 1rem 0 2rem; font-size: 1.125rem; color: #c6dbe2; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
+  .base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; margin-top: clamp(3.5rem, 8vw, 6rem); font-size: 0.95rem; color: #c6dbe2; }
+  .base p { margin: 0; }
+  .base nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+
+  @media (max-width: 820px) {
+    .example, .demo, .commands, .facts { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
