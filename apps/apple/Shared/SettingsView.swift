@@ -1,4 +1,5 @@
 import SwiftUI
+import YappingCore
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -32,6 +33,12 @@ struct SettingsView: View {
                 }
 
                 switch settings.provider {
+                case .apple:
+                    Text(
+                        "Runs on-device when the language model is installed; otherwise the audio is sent to Apple."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 case .groq:
                     SecureField("Groq API key (gsk_…)", text: $settings.groqApiKey)
                 case .openai:
@@ -88,6 +95,30 @@ struct SettingsView: View {
                     "Voice Commands — \"tambah tugas…\", \"cari…\", \"ringkas\" instead of dictation",
                     isOn: $settings.commandsEnabled)
 
+                #if os(macOS)
+                    Picker("Dictation shortcut", selection: $settings.shortcut) {
+                        ForEach(DictationShortcut.allCases) { shortcut in
+                            Text(shortcut.label).tag(shortcut)
+                        }
+                    }
+                    Toggle("Show the floating status pill", isOn: $settings.showPill)
+                    Toggle(
+                        "Shortcut dictation types into the focused app",
+                        isOn: $settings.autoPaste)
+                #endif
+
+                Section("Personal dictionary (clear \"Heard\" to remove)") {
+                    ForEach(settings.dictionary.indices, id: \.self) { index in
+                        HStack {
+                            TextField("Heard", text: $settings.dictionary[index].from)
+                            TextField("Write", text: $settings.dictionary[index].to)
+                        }
+                    }
+                    Button("Add word") {
+                        settings.dictionary.append(DictionaryRule(from: "", to: ""))
+                    }
+                }
+
                 Text(
                     "Keys are stored in the Keychain and sent only to the provider you pick."
                 )
@@ -102,6 +133,7 @@ struct SettingsView: View {
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Save") {
+                    settings.dictionary.removeAll { $0.from.isEmpty }
                     onSave(settings)
                     dismiss()
                 }

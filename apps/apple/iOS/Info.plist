@@ -26,6 +26,8 @@
 	<string>Yapping adds calendar events you dictate.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Yapping records your voice to transcribe it into text.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Yapping turns your recordings into text with Apple Speech.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Yapping adds reminders for tasks you dictate.</string>
 	<key>NSRemindersUsageDescription</key>

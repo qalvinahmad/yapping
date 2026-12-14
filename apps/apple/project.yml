@@ -24,12 +24,13 @@ targets:
     sources: [Shared]
     dependencies:
       - package: YappingCore
+      - package: YappingCore
+        product: YappingPlatform
     entitlements:
       path: macOS/Yapping.entitlements
       properties:
-        # Direct distribution (no App Store): sandbox off so a future
-        # auto-paste/global-hotkey feature can post events, matching the
-        # Muesli/OpenWispher trade-off.
+        # Direct distribution (no App Store): sandbox off so auto-paste can
+        # post events into other apps, matching the Muesli/OpenWispher trade-off.
         com.apple.security.app-sandbox: false
         com.apple.security.device.audio-input: true
     info:
@@ -37,6 +38,7 @@ targets:
       properties:
         CFBundleDisplayName: Yapping
         NSMicrophoneUsageDescription: Yapping records your voice to transcribe it into text.
+        NSSpeechRecognitionUsageDescription: Yapping turns your recordings into text with Apple Speech.
         # Action Engine (EventKit): legacy keys for macOS 13, FullAccess keys for macOS 14+.
         NSRemindersUsageDescription: Yapping adds reminders for tasks you dictate.
         NSRemindersFullAccessUsageDescription: Yapping adds reminders for tasks you dictate.
@@ -53,11 +55,14 @@ targets:
     sources: [Shared]
     dependencies:
       - package: YappingCore
+      - package: YappingCore
+        product: YappingPlatform
     info:
       path: iOS/Info.plist
       properties:
         CFBundleDisplayName: Yapping
         NSMicrophoneUsageDescription: Yapping records your voice to transcribe it into text.
+        NSSpeechRecognitionUsageDescription: Yapping turns your recordings into text with Apple Speech.
         # Action Engine (EventKit): legacy keys for iOS 16, FullAccess keys for iOS 17+.
         NSRemindersUsageDescription: Yapping adds reminders for tasks you dictate.
         NSRemindersFullAccessUsageDescription: Yapping adds reminders for tasks you dictate.

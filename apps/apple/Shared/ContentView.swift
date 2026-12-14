@@ -58,6 +58,7 @@ struct ContentView: View {
                 Image(systemName: "slider.horizontal.3")
             }
             .buttonStyle(.bordered)
+            .accessibilityLabel("Settings")
         }
     }
 
@@ -74,6 +75,7 @@ struct ContentView: View {
                             : model.phase == .processing ? Color.gray : accent))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(model.phase == .recording ? "Finish dictation" : "Start dictation")
         .disabled(model.phase == .processing || model.missingKey)
         .opacity(model.missingKey ? 0.45 : 1)
         .padding(.top, 20)
@@ -85,7 +87,7 @@ struct ContentView: View {
                 model.missingKey
                     ? "Add an API key in Settings (\(model.settings.provider.label))"
                     : model.phase == .idle
-                        ? "Click to dictate"
+                        ? (model.status.isEmpty ? "Click to dictate" : model.status)
                         : model.phase == .recording
                             ? "Recording — click to finish" : model.status
             )
