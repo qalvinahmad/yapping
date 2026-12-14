@@ -6,10 +6,29 @@
   "license": "MIT",
   "workspaces": [
     "packages/core",
-    "apps/web"
+    "apps/web",
+    "apps/landing"
   ],
   "scripts": {
     "build": "npm run build -w @yapping/core && npm run build -w yapping-web",
-    "test": "npm test -w @yapping/core"
+    "test": "npm test -w @yapping/core",
+    "test:e2e": "npm run build && node --test e2e/web.test.mjs",
+    "mock-ai": "node tools/mock-ai/server.mjs",
+    "dev:landing": "npm run dev -w yapping-landing",
+    "build:site": "node tools/site/build.mjs",
+    "icons": "node tools/icons/build.mjs",
+    "scene": "node tools/scene/render.mjs",
+    "test:site": "npm run build:site && node --test e2e/site.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  },
+  "homepage": "https://yapping-phi.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qalvinahmad/yapping.git"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

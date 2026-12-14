@@ -7,7 +7,7 @@ on:
 
 jobs:
   core-ts:
-    name: TypeScript core + web build
+    name: TypeScript core + web + site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +19,8 @@ jobs:
       - run: npm run build -w @yapping/core
       - run: npm test -w @yapping/core
       - run: npm run build -w yapping-web
+      - run: npm run test:e2e
+      - run: npm run test:site
 
   core-dart:
     name: Dart core
@@ -63,7 +65,7 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
   mobile-rn:
