@@ -361,7 +361,7 @@ class _HomePageState extends State<HomePage> {
                 missingKey
                     ? 'Add an API key in Settings (${_settings.provider.label})'
                     : switch (_phase) {
-                        Phase.idle => 'Tap to dictate',
+                        Phase.idle => _status.isEmpty ? 'Tap to dictate' : _status,
                         Phase.recording => 'Recording — tap to finish',
                         Phase.processing => _status,
                       },

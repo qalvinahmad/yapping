@@ -523,16 +523,15 @@ export default function App() {
         >
           {phase === "recording" ? <StopIcon size={30} /> : <MicIcon size={30} />}
         </button>
-        <p className="phase-label">
+        <p className="phase-label" role="status">
           {missingKey
             ? "Add an API key in Settings to use this provider"
             : phase === "idle"
-              ? "Click to dictate"
+              ? status || "Click to dictate"
               : phase === "recording"
                 ? "Recording — click to finish"
                 : status || "Processing…"}
         </p>
-        {phase === "processing" && status && <p className="status">{status}</p>}
         {error && <p className="error">{error}</p>}
 
         {result && (

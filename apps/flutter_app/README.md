@@ -1,17 +1,24 @@
-# yapping_flutter
+# Yapping for Windows and Linux (Flutter)
 
-A new Flutter project.
+The desktop app, built on the Dart core [`yapping_core`](../../packages/yapping_core). It
+also runs on macOS, Android and iOS.
 
-## Getting Started
+```bash
+flutter pub get
+flutter run -d windows     # or linux, macos, android
+flutter test
+```
 
-This project is a starting point for a Flutter application.
+- **Alt+Space** starts and stops dictation from any app. Change it in Settings.
+- Auto-paste types the result into the focused app. On macOS it needs the Accessibility
+  permission.
+- Local speech-to-text uses whisper.cpp (`lib/local_whisper.dart`); the model downloads on
+  first use.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| File | Role |
+|---|---|
+| `lib/home_page.dart` | Main screen and dictation flow |
+| `lib/transcriber.dart` | Providers and the transcribe → clean → capture pipeline |
+| `lib/memory_store.dart` | SQLite inbox and links |
+| `lib/hotkey_service.dart`, `lib/paste_service.dart` | Global shortcut and auto-paste |
+| `lib/secure_keys.dart` | API keys in the system keychain |
