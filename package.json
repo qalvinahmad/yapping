@@ -23,7 +23,7 @@
   "devDependencies": {
     "playwright-core": "^1.66.0"
   },
-  "homepage": "https://yapping-phi.vercel.app",
+  "homepage": "https://qalvinahmad.github.io/yapping/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/qalvinahmad/yapping.git"

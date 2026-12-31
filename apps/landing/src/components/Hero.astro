@@ -1,5 +1,5 @@
 ---
-import { links } from "../links";
+import { asset, links } from "../links";
 
 const features = [
   { title: "Clean text", text: "Without the ums", href: "#say", icon: "M5 7h14M5 12h14M5 17h8" },
@@ -12,15 +12,15 @@ const features = [
 <section class="hero" data-hero aria-labelledby="headline">
   <div class="backdrop" aria-hidden="true">
     <div class="scene">
-      <img src="/scene/sky-2560.webp" srcset="/scene/sky-1280.webp 1280w, /scene/sky-2560.webp 2560w" sizes="max(100vw, 178vh)" alt="" width="2560" height="1440" fetchpriority="high" />
-      <img class="still" src="/scene/ribbon.webp" alt="" width="1280" height="720" />
+      <img src={asset("scene/sky-2560.webp")} srcset={`${asset("scene/sky-1280.webp")} 1280w, ${asset("scene/sky-2560.webp")} 2560w`} sizes="max(100vw, 178vh)" alt="" width="2560" height="1440" fetchpriority="high" />
+      <img class="still" src={asset("scene/ribbon.webp")} alt="" width="1280" height="720" />
       <canvas data-ribbon></canvas>
-      <img src="/scene/hill-2560.webp" srcset="/scene/hill-1280.webp 1280w, /scene/hill-2560.webp 2560w" sizes="max(100vw, 178vh)" alt="" width="2560" height="1440" fetchpriority="high" />
+      <img src={asset("scene/hill-2560.webp")} srcset={`${asset("scene/hill-1280.webp")} 1280w, ${asset("scene/hill-2560.webp")} 2560w`} sizes="max(100vw, 178vh)" alt="" width="2560" height="1440" fetchpriority="high" />
     </div>
   </div>
 
   <header class="wrap nav">
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30" />Yapping</a>
+    <a class="brand" href={asset("")}><img src={asset("favicon.svg")} alt="" width="30" height="30" />Yapping</a>
     <nav aria-label="Main">
       <a href="#say">What it does</a>
       <a href="#demo">Demo</a>

@@ -13,18 +13,22 @@ const types = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
   ".webp": "image/webp", ".mp4": "video/mp4", ".json": "application/json", ".png": "image/png",
 };
+// The same SITE_URL as the build, so the test serves the site from its subfolder.
+const prefix = new URL(process.env.SITE_URL ?? "http://x/").pathname.replace(/\/$/, "");
 let server, browser, base;
 
 before(async () => {
   server = createServer((request, response) => {
-    let file = join(dist, normalize(new URL(request.url, "http://x").pathname));
+    const { pathname } = new URL(request.url, "http://x");
+    if (!pathname.startsWith(`${prefix}/`)) return response.writeHead(404).end();
+    let file = join(dist, normalize(pathname.slice(prefix.length)));
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
     if (!existsSync(file)) return response.writeHead(404).end();
     response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
     createReadStream(file).pipe(response);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${server.address().port}${prefix}`;
   browser = await chromium.launch({ channel: "chrome" });
 });
 after(async () => {
@@ -82,7 +86,7 @@ test("reduced motion starts paused and leaves the videos alone", async () => {
 test("the still ribbon shows without WebGL", async () => {
   const page = await browser.newPage();
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-  await page.goto(base);
+  await page.goto(`${base}/`);
   assert.equal(await page.locator(".still").isVisible(), true);
 });
 

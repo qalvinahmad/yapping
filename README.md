@@ -8,13 +8,13 @@
 </p>
 
 <p align="center">
-  <a href="https://yapping-phi.vercel.app"><strong>Website</strong></a> ·
-  <a href="https://yapping-phi.vercel.app/app/"><strong>Try it in your browser</strong></a> ·
+  <a href="https://qalvinahmad.github.io/yapping/"><strong>Website</strong></a> ·
+  <a href="https://qalvinahmad.github.io/yapping/app/"><strong>Try it in your browser</strong></a> ·
   <a href="CONTRIBUTING.md"><strong>Contribute</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://yapping-phi.vercel.app"><img src="apps/landing/public/og.jpg" width="760" alt="The Yapping website: a person talking on a hillside at sunset, with a rainbow ribbon behind them" /></a>
+  <a href="https://qalvinahmad.github.io/yapping/"><img src="apps/landing/public/og.jpg" width="760" alt="The Yapping website: a person talking on a hillside at sunset, with a rainbow ribbon behind them" /></a>
 </p>
 
 <p align="center">
@@ -68,7 +68,7 @@ transcript is real on-device Apple Speech, fed a synthesized voice.
 
 ## Try it in two minutes
 
-The quickest way is the [hosted web app](https://yapping-phi.vercel.app/app/). To run it yourself you need Node 22.23
+The quickest way is the [hosted web app](https://qalvinahmad.github.io/yapping/app/). To run it yourself you need Node 22.23
 or newer, and no API key.
 
 ```bash

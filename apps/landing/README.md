@@ -28,4 +28,6 @@ images, it passes behind the person.
 
 ## Deployment
 
-[`vercel.json`](../../vercel.json) runs `npm run build:site` and serves `apps/landing/dist`.
+[`pages.yml`](../../.github/workflows/pages.yml) runs `npm run build:site` and deploys `apps/landing/dist` to
+GitHub Pages on every push to `main`. `SITE_URL` sets the public address, including the subfolder.
+[`vercel.json`](../../vercel.json) builds the same site for Vercel.
