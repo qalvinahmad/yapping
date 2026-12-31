@@ -204,3 +204,5 @@ Contributions are welcome, also if you only know one of the languages here. Star
 and report security problems [privately](SECURITY.md).
 
 [MIT](LICENSE) © 2026 Alvin Ahmad
+
+[Watch the demo video](assets/demo.mp4)
