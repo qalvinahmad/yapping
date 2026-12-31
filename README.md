@@ -189,6 +189,12 @@ processes the audio.
 [Roadmap](docs/roadmap.md) ·
 [Contributing](CONTRIBUTING.md)
 
+- [Changelog](CHANGELOG.md): what changed and when
+
+## Tech stack
+
+TypeScript · React · React Native · Flutter · Dart · Swift · SwiftUI · Astro · Whisper · whisper.cpp
+
 ## Credits
 
 The design draws on two macOS apps: [Muesli](https://github.com/Muesli-HQ/muesli) (MIT) for
