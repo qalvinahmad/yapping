@@ -1,6 +1,7 @@
 ---
 import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import "../styles/global.css";
+import { asset } from "../links";
 
 interface Props {
   title: string;
@@ -8,13 +9,13 @@ interface Props {
 }
 const { title, description } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site);
-const image = new URL("/og.jpg", Astro.site);
+const image = new URL(asset("og.jpg"), Astro.site);
 const schema = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "Yapping",
   description,
-  url: new URL("/", Astro.site),
+  url: new URL(asset(""), Astro.site),
   applicationCategory: "UtilitiesApplication",
   operatingSystem: "macOS, iOS, Android, Web, Windows, Linux",
   license: "https://opensource.org/licenses/MIT",
@@ -32,11 +33,11 @@ const schema = {
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0b3446" />
     <link rel="canonical" href={url} />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="icon" href={asset("favicon.ico")} sizes="32x32" />
+    <link rel="icon" href={asset("favicon.svg")} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={asset("apple-touch-icon.png")} />
+    <link rel="manifest" href={asset("site.webmanifest")} />
+    <link rel="sitemap" href={asset("sitemap-index.xml")} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Yapping" />
     <meta property="og:title" content={title} />

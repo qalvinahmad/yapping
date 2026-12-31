@@ -1,11 +1,12 @@
 ---
 import Page from "../layouts/Page.astro";
+import { asset } from "../links";
 ---
 
 <Page title="Page not found | Yapping" description="This page does not exist.">
   <main class="wrap">
     <h1>There is nothing at this address.</h1>
-    <p>Check the link, or start again from the <a href="/">home page</a>.</p>
+    <p>Check the link, or start again from the <a href={asset("")}>home page</a>.</p>
   </main>
 </Page>
 

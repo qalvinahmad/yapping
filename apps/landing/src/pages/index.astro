@@ -1,7 +1,7 @@
 ---
 import Hero from "../components/Hero.astro";
 import Page from "../layouts/Page.astro";
-import { links } from "../links";
+import { asset, links } from "../links";
 
 const examples = [
   {
@@ -88,8 +88,8 @@ const platforms = [
         </p>
       </div>
       <figure>
-        <video controls muted loop playsinline preload="none" poster="/media/macos-pill.webp" width="760" aria-label="Screen recording: the pill shows a waveform while recording, then Transcribing, then Copied with two items sent to the inbox">
-          <source src="/media/macos-pill.mp4" type="video/mp4" />
+        <video controls muted loop playsinline preload="none" poster={asset("media/macos-pill.webp")} width="760" aria-label="Screen recording: the pill shows a waveform while recording, then Transcribing, then Copied with two items sent to the inbox">
+          <source src={asset("media/macos-pill.mp4")} type="video/mp4" />
         </video>
         <figcaption>Recorded in the real macOS app, using a synthesized voice and scripted AI replies.</figcaption>
       </figure>
@@ -109,8 +109,8 @@ const platforms = [
         </dl>
       </div>
       <figure>
-        <video controls muted loop playsinline preload="none" poster="/media/web-demo.webp" width="720" height="720" aria-label="Screen recording of the web app: dictating, translating, filling the inbox, linking related items and searching by voice">
-          <source src="/media/web-demo.mp4" type="video/mp4" />
+        <video controls muted loop playsinline preload="none" poster={asset("media/web-demo.webp")} width="720" height="720" aria-label="Screen recording of the web app: dictating, translating, filling the inbox, linking related items and searching by voice">
+          <source src={asset("media/web-demo.mp4")} type="video/mp4" />
         </video>
         <figcaption>The web app, recorded with scripted transcripts and AI replies.</figcaption>
       </figure>
