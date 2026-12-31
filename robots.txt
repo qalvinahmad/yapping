@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://qalvinahmad.github.io/yapping/sitemap-index.xml
